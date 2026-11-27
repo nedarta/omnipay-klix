@@ -8,3 +8,4 @@ composer.phar
 .vscode/
 .serena/
 .playwright-mcp/
+composer.lock

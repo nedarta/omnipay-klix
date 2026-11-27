@@ -32,10 +32,38 @@ jobs:
         run: composer validate --strict
 
       - name: Install dependencies
-        # The committed lock file pins dev tools (PHPUnit 11, moneyphp/money
-        # 4.10) that require PHP 8.2+, so the 8.0/8.1 jobs must resolve their
-        # own compatible versions instead of using `composer install`.
+        # No lock file is committed: each PHP version resolves a compatible
+        # dependency set (PHPUnit 9.6 on 8.0, PHPUnit 11 on 8.4).
         run: composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Unit tests
+        run: vendor/bin/phpunit --testsuite Klix
+
+      - name: Static analysis
+        run: vendor/bin/phpstan analyse --no-progress
+
+      - name: Code style
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff --using-cache=no
+
+  lowest:
+    name: PHP 8.0 lowest
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.0'
+          extensions: openssl, curl, json
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Install lowest dependencies
+        run: composer update --prefer-lowest --prefer-stable --prefer-dist --no-interaction --no-progress
 
       - name: Unit tests
         run: vendor/bin/phpunit --testsuite Klix

@@ -27,8 +27,9 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 
 ### Changed
 
-- CI resolves dependencies per PHP version (`composer update`) because the committed
-  lock pins dev tools that require PHP 8.2+, while the package supports 8.0.
+- `composer.lock` is no longer committed and is ignored. CI resolves dependencies per
+  PHP version and adds a PHP 8.0 `--prefer-lowest --prefer-stable` job, so the PHP 8.0
+  claim is actually exercised instead of being blocked by a lock generated on PHP 8.4.
 - `phpunit.xml.dist` no longer uses PHPUnit 10-only configuration, so the suite runs
   on PHPUnit 9.6 (PHP 8.0) and 11 alike.
 

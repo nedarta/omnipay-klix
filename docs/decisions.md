@@ -180,10 +180,11 @@ accessor costs nothing and keeps the three standard answers honest.
 - Dev: PHPUnit `^9.6 || ^10.5 || ^11.0` (composer resolves per PHP version), PHPStan
   `^2.2`, PHP-CS-Fixer `^3`.
 - CI matrix: PHP 8.0, 8.1, 8.2, 8.3, 8.4. On 8.0 composer resolves PHPUnit 9.6.
-- `composer.lock` is committed for local development; `vendor/` is ignored. CI runs
-  `composer update` per matrix instead of `composer install`, because the lock pins
-  PHPUnit 11 and `moneyphp/money` 4.10, which require PHP 8.2+, while the package
-  supports 8.0. The 8.0 job resolves PHPUnit 9.6; the suite passes on both 9.6 and 11.
+- `composer.lock` is **not** committed (and is ignored); `vendor/` is ignored. CI resolves
+  dependencies per matrix with `composer update`, because a lock generated on a newer PHP
+  pins packages (PHPUnit 11, `moneyphp/money` 4.10, `symfony/http-foundation` 8.1) that
+  require 8.2+/8.4 while the package supports 8.0. A dedicated `lowest` job runs PHP 8.0
+  with `--prefer-lowest --prefer-stable`. The suite passes on PHPUnit 9.6 and 11.
 
 ## D-09 Repository
 
