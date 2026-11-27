@@ -243,6 +243,11 @@ binary rounding. Integer arithmetic makes the comparison with `amount` exact and
 rounding rule explicit. Klix computes `purchase.total` from the products it receives, so a
 mismatch would silently charge a different amount than the application expects.
 
+**Limit of the evidence.** Klix's own rounding for fractional quantities was not observed:
+the sandbox fixtures used integer quantities. Half-up per line is the gateway's
+reconciliation rule; if Klix's server-side total ever differs for a fractional quantity, the
+safe behaviour is to refuse the purchase rather than assume the two roundings match.
+
 ## D-14 Capabilities: release has no Omnipay flag
 
 **Decision.** `purchase`, `completePurchase`, `fetchTransaction`, `refund`, `capture`,

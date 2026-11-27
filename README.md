@@ -94,7 +94,9 @@ Item prices are Omnipay major-unit decimals, converted with exact decimal parsin
 line (`price x quantity`) is rounded half-up to a whole minor unit before being
 summed. Fractional quantities are supported; quantities must be greater than zero
 and decimal (scientific notation is rejected). The resulting item total must equal
-`amount`, otherwise `InvalidRequestException` is thrown.
+`amount`, otherwise `InvalidRequestException` is thrown. Half-up per line is the
+gateway's rule; Klix computes `purchase.total` server-side, and fractional-quantity
+rounding has not been observed against the sandbox.
 
 ## Complete the purchase
 
