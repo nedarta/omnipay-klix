@@ -230,7 +230,7 @@ class PurchaseRequest extends AbstractRequest
         }
 
         $products = [];
-        $itemsTotal = 0.0;
+        $itemsTotal = 0;
 
         foreach ($items as $item) {
             $name = $item->getName() !== '' ? $item->getName() : $item->getDescription();
@@ -242,23 +242,31 @@ class PurchaseRequest extends AbstractRequest
                 );
             }
 
-            $quantity = (float) ($item->getQuantity() ?: 1);
+            $quantity = $item->getQuantity();
+            $quantity = ($quantity === null || $quantity === '') ? '1' : (string) $quantity;
+
             $unitPrice = $this->toMinorUnits($price);
-            $itemsTotal += $unitPrice * $quantity;
+            $lineTotal = $this->lineTotal($unitPrice, $this->toScaledQuantity($quantity));
+
+            if ($lineTotal > PHP_INT_MAX - $itemsTotal) {
+                throw new InvalidRequestException('The items total is too large');
+            }
+
+            $itemsTotal += $lineTotal;
 
             $products[] = [
                 'name' => $this->productName($name),
-                'quantity' => $quantity,
+                'quantity' => (float) $quantity,
                 'price' => $unitPrice,
             ];
         }
 
         $amount = $this->getAmountInteger();
 
-        if ($amount !== null && (int) round($itemsTotal) !== $amount) {
+        if ($amount !== null && $itemsTotal !== $amount) {
             throw new InvalidRequestException(sprintf(
                 'The items total %d minor units does not match the amount %d minor units',
-                (int) round($itemsTotal),
+                $itemsTotal,
                 $amount
             ));
         }

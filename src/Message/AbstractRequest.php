@@ -88,12 +88,103 @@ abstract class AbstractRequest extends CommonAbstractRequest
     }
 
     /**
+     * Fractional quantities are supported by Klix; six decimal places is more
+     * than the four Klix itself stores and keeps the arithmetic deterministic.
+     */
+    protected const QUANTITY_SCALE = 1000000;
+
+    /**
      * Convert a major-unit amount (as Omnipay stores item prices) to the minor
-     * units Klix expects.
+     * units Klix expects, using exact decimal parsing rather than floats.
+     *
+     * Digits beyond the currency's precision are rounded half-up.
+     *
+     * @throws InvalidRequestException When the value is not a non-negative decimal.
      */
     protected function toMinorUnits(string $amount): int
     {
-        return (int) round(((float) $amount) * (10 ** $this->getCurrencyDecimalPlaces()));
+        return $this->parseDecimal($amount, $this->getCurrencyDecimalPlaces(), 'item price');
+    }
+
+    /**
+     * Parse a decimal quantity into an integer scaled by {@see QUANTITY_SCALE}.
+     *
+     * @throws InvalidRequestException When the value is not a positive decimal.
+     */
+    protected function toScaledQuantity(string $quantity): int
+    {
+        $scaled = $this->parseDecimal($quantity, 6, 'item quantity');
+
+        if ($scaled <= 0) {
+            throw new InvalidRequestException('Item quantities must be greater than zero');
+        }
+
+        return $scaled;
+    }
+
+    /**
+     * Multiply an integer minor-unit price by a scaled quantity and round the
+     * result half-up to a whole minor unit.
+     *
+     * @throws InvalidRequestException When the multiplication would overflow.
+     */
+    protected function lineTotal(int $unitPrice, int $scaledQuantity): int
+    {
+        $half = intdiv(self::QUANTITY_SCALE, 2);
+
+        if ($scaledQuantity > 0 && $unitPrice > intdiv(PHP_INT_MAX - $half, $scaledQuantity)) {
+            throw new InvalidRequestException('The item price and quantity are too large');
+        }
+
+        return intdiv($unitPrice * $scaledQuantity + $half, self::QUANTITY_SCALE);
+    }
+
+    /**
+     * @throws InvalidRequestException
+     */
+    private function parseDecimal(string $value, int $scale, string $label): int
+    {
+        $value = trim($value);
+
+        if (!preg_match('/^(\d+)(?:\.(\d+))?$/', $value, $matches)) {
+            throw new InvalidRequestException(sprintf(
+                'The %s must be a non-negative decimal number, "%s" given',
+                $label,
+                $value
+            ));
+        }
+
+        $units = (int) $matches[1];
+        $fraction = $matches[2] ?? '';
+        $factor = (int) (10 ** $scale);
+        $maxUnits = intdiv(PHP_INT_MAX - ($factor - 1), $factor);
+
+        if ($units > $maxUnits) {
+            throw new InvalidRequestException(sprintf('The %s is too large', $label));
+        }
+
+        if (strlen($fraction) > $scale) {
+            $roundingDigit = (int) substr($fraction, $scale, 1);
+            $fraction = substr($fraction, 0, $scale);
+            $fractionValue = $fraction === '' ? 0 : (int) $fraction;
+
+            if ($roundingDigit >= 5) {
+                $fractionValue++;
+                if ($fractionValue >= $factor) {
+                    if ($units >= $maxUnits) {
+                        throw new InvalidRequestException(sprintf('The %s is too large', $label));
+                    }
+                    $units++;
+                    $fractionValue = 0;
+                }
+            }
+
+            return $units * $factor + $fractionValue;
+        }
+
+        $fraction = str_pad($fraction, $scale, '0');
+
+        return $units * $factor + ($fraction === '' ? 0 : (int) $fraction);
     }
 
     /**
