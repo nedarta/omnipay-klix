@@ -130,6 +130,10 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
    PHPUnit 9.6 and 11.
 4. **Optional:** `pending_execute` coverage needs a slow bank/PIS sandbox; the
    `pendingRedirect` wiring is unit-tested only.
+5. **Optional, after 0.2.0:** add `NotificationResponse::isReversal()` so callers
+   need not string-match `payment.refunded` / `payment.charged_back` /
+   `payment.chargeback_reversed`. The event-type branch remains the documented
+   contract until then.
 
 ## Rules
 
