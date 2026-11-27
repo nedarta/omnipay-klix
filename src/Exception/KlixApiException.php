@@ -8,8 +8,14 @@ use Omnipay\Common\Exception\RuntimeException;
  * An error returned by the Klix API, or a transport failure while calling it.
  *
  * Carries the HTTP status, the Klix error code and the per-field validation
- * errors, so callers never have to parse Guzzle exceptions. The exception
- * never contains the API key or request headers.
+ * errors, so callers never have to parse Guzzle exceptions.
+ *
+ * Security guarantees:
+ * - the API key and request headers are never stored as properties;
+ * - the previous exception, when present, is a plain RuntimeException carrying
+ *   only the transport class and message, never the Guzzle request/response;
+ * - traces are built with arguments suppressed, so request payloads do not
+ *   leak through `getTrace()`.
  */
 class KlixApiException extends RuntimeException
 {
