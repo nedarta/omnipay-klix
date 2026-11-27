@@ -27,6 +27,12 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 
 ### Changed
 
+- **Behaviour change:** refund and chargeback notifications no longer report
+  `STATUS_COMPLETED`/`STATUS_FAILED`. They return `STATUS_PENDING` and
+  `isSuccessful()` is false, so a fulfilment handler can never act on a reversal;
+  branch on `getEventType()` (`payment.refunded`, `payment.charged_back`,
+  `payment.chargeback_reversed`). Only `purchase.paid` and `purchase.captured` are
+  completed.
 - Declared `ext-openssl` explicitly; notification signature verification calls
   `openssl_verify()`. `ext-json` is not declared because JSON is always bundled with
   PHP 8.0+.

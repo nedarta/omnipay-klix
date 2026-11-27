@@ -98,9 +98,36 @@ final class NotificationRequestTest extends TestCase
 
         $notification = $this->signedGateway($payload)->acceptNotification();
 
-        self::assertSame(NotificationInterface::STATUS_COMPLETED, $notification->getTransactionStatus());
+        self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus());
+        self::assertFalse($notification->isSuccessful(), 'A refund must never report as paid');
         self::assertSame('payment.refunded', $notification->getEventType());
         self::assertSame('0f8fad5b-d9cb-469f-a165-70867728950e', $notification->getTransactionReference());
+    }
+
+    public function testRefundAndChargebackEventsAreNotReportedAsPaid(): void
+    {
+        foreach (['payment.refunded', 'payment.charged_back', 'payment.chargeback_reversed'] as $event) {
+            $payload = $this->fixture('refund-payment.json');
+            $payload['event_type'] = $event;
+
+            $notification = $this->signedGateway($payload)->acceptNotification();
+
+            self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus(), $event);
+            self::assertFalse($notification->isSuccessful(), $event);
+            self::assertSame($event, $notification->getEventType());
+        }
+    }
+
+    public function testACapturedEventIsCompleted(): void
+    {
+        $payload = $this->fixture('purchase-captured.json');
+        $payload['event_type'] = 'purchase.captured';
+
+        $notification = $this->signedGateway($payload)->acceptNotification();
+
+        self::assertSame(NotificationInterface::STATUS_COMPLETED, $notification->getTransactionStatus());
+        self::assertTrue($notification->isSuccessful());
+        self::assertSame('purchase.captured', $notification->getEventType());
     }
 
     public function testARefundWebhookWithoutRelatedToFallsBackToThePaymentId(): void
@@ -111,7 +138,7 @@ final class NotificationRequestTest extends TestCase
 
         $notification = $this->signedGateway($payload)->acceptNotification();
 
-        self::assertSame(NotificationInterface::STATUS_COMPLETED, $notification->getTransactionStatus());
+        self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus());
         self::assertSame('99999999-8888-7777-6666-555555555555', $notification->getTransactionReference());
     }
 

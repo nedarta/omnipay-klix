@@ -6,21 +6,26 @@ use Omnipay\Common\Message\NotificationInterface;
 
 /**
  * Verified, decoded Klix notification.
+ *
+ * `STATUS_COMPLETED` means money was received, nothing else: only
+ * `purchase.paid` and `purchase.captured` map to it. Refund and chargeback
+ * events are reversals, not payments, so they are reported as `STATUS_PENDING`
+ * to ensure no one fulfils an order on them; branch on {@see getEventType()}
+ * for those (`payment.refunded`, `payment.charged_back`,
+ * `payment.chargeback_reversed`).
  */
 final class NotificationResponse extends AbstractResponse implements NotificationInterface
 {
     /**
-     * Events that mean the money moved successfully.
+     * Events that mean money was received.
      */
     private const COMPLETED_EVENTS = [
         'purchase.paid',
         'purchase.captured',
-        'payment.refunded',
-        'payment.chargeback_reversed',
     ];
 
     /**
-     * Events that mean the attempt ended unsuccessfully.
+     * Events that mean the payment attempt ended unsuccessfully.
      */
     private const FAILED_EVENTS = [
         'purchase.payment_failure',
@@ -28,7 +33,16 @@ final class NotificationResponse extends AbstractResponse implements Notificatio
         'purchase.refund_failure',
         'purchase.capture_failure',
         'purchase.release_failure',
+    ];
+
+    /**
+     * Reversal events: final, but not a payment. Reported as pending so no
+     * fulfilment path can mistake them for a new payment.
+     */
+    private const REVERSAL_EVENTS = [
+        'payment.refunded',
         'payment.charged_back',
+        'payment.chargeback_reversed',
     ];
 
     public function isSuccessful(): bool
@@ -58,6 +72,9 @@ final class NotificationResponse extends AbstractResponse implements Notificatio
             }
             if (in_array($event, self::FAILED_EVENTS, true)) {
                 return self::STATUS_FAILED;
+            }
+            if (in_array($event, self::REVERSAL_EVENTS, true)) {
+                return self::STATUS_PENDING;
             }
         }
 

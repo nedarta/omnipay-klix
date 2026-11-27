@@ -260,6 +260,24 @@ safe behaviour is to refuse the purchase rather than assume the two roundings ma
 not define, and no caller could rely on it through the common interface. The operation is
 still documented and tested.
 
+## D-15 Notifications: only received money is `STATUS_COMPLETED`
+
+**Decision.** `purchase.paid` and `purchase.captured` map to `STATUS_COMPLETED`.
+Payment reversal events (`payment.refunded`, `payment.charged_back`,
+`payment.chargeback_reversed`) map to `STATUS_PENDING`, never completed or failed.
+Payment-failure events keep mapping to `STATUS_FAILED`. Callers branch on
+`getEventType()` when they need the exact event.
+
+**Why.** Omnipay has only completed/pending/failed. A refund is final but is not a
+payment, so `completed` would make `isSuccessful()` true and invite fulfilment on a
+refund; `failed` would misreport a payment that succeeded and was later returned.
+Pending is the least misleading of the three: it implies "do not fulfil", which is
+the safe outcome for every reversal. The event type carries the precise meaning.
+
+**Behaviour change.** Before this, `payment.refunded` and
+`payment.chargeback_reversed` were completed, and `payment.charged_back` was failed.
+The package is not on Packagist yet, so this is the cheapest point to correct it.
+
 ## Open items
 
 - Refund `client_name` is **not** required: refunds with and without it both succeeded on the

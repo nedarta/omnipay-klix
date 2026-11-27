@@ -151,14 +151,21 @@ or a config file are normalized before verification.
 $notification = $gateway->acceptNotification(); // verifies immediately
 
 switch ($notification->getTransactionStatus()) {
-    case $notification::STATUS_COMPLETED: // paid, captured, refunded
-    case $notification::STATUS_PENDING:   // created, hold, pending_execute, …
-    case $notification::STATUS_FAILED:    // error, cancelled, expired
+    case $notification::STATUS_COMPLETED: // money received: purchase.paid, purchase.captured
+    case $notification::STATUS_PENDING:   // not final: created, hold, pending_execute, reversals
+    case $notification::STATUS_FAILED:    // payment failure, cancelled, expired
 }
 
 $notification->getTransactionReference();
 $notification->getEventType();  // e.g. purchase.paid
 ```
+
+`STATUS_COMPLETED` means **money was received**, nothing else. Refund and
+chargeback events (`payment.refunded`, `payment.charged_back`,
+`payment.chargeback_reversed`) are reported as `STATUS_PENDING` so a handler that
+fulfils on `STATUS_COMPLETED` can never fulfil on a reversal; branch on
+`getEventType()` for them. They are not `STATUS_FAILED` either, because the
+original payment did not fail.
 
 Answer the callback with HTTP 200 once processed. Klix retries up to 8 times
 over 36 hours and may deliver duplicates, so handling must be idempotent. The
