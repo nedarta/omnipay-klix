@@ -14,9 +14,10 @@ for continuing the work.
 | 3. Scaffold | done |
 | 4. Implementation | done |
 | 5. Testing | done for unit + sandbox; live webhook delivery outstanding |
-| 6. Docs and release | README/CHANGELOG/CI done, `v0.1.0` tagged and pushed; Packagist pending |
+| 6. Docs and release | docs/CHANGELOG done; tags v0.1.0–v0.2.1 released; Packagist live |
 
 Repository: <https://github.com/nedarta/omnipay-klix> (public, `main`).
+Packagist: <https://packagist.org/packages/nedarta/omnipay-klix>.
 
 ## Goal
 
@@ -121,16 +122,14 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
 
 1. **Live webhook delivery.** Needs a public callback URL (tunnel or staging host)
    to capture a real `X-Signature` delivery and add it as a fixture.
-2. **Packagist.** Submit <https://github.com/nedarta/omnipay-klix> and add the
-   Packagist webhook; the `v0.1.0` tag already exists.
-3. **CI blocked externally.** GitHub Actions jobs fail to start with "account is
+2. **CI blocked externally.** GitHub Actions jobs fail to start with "account is
    locked due to a billing issue"; resolve in GitHub billing, then rerun the run
-   for `main`. The workflow now validates `composer.json`, resolves dependencies
-   per PHP version (the lock pins 8.2+ dev tools), and is locally verified on
-   PHPUnit 9.6 and 11.
-4. **Optional:** `pending_execute` coverage needs a slow bank/PIS sandbox; the
+   for `main`. The workflow validates `composer.json`, resolves dependencies per
+   PHP version (no lock file is committed) and includes a PHP 8.0
+   `--prefer-lowest` job; it is locally verified on PHPUnit 9.6 and 11.
+3. **Optional:** `pending_execute` coverage needs a slow bank/PIS sandbox; the
    `pendingRedirect` wiring is unit-tested only.
-5. **Optional, after 0.2.0:** add `NotificationResponse::isReversal()` so callers
+4. **Optional, after 0.2.x:** add `NotificationResponse::isReversal()` so callers
    need not string-match `payment.refunded` / `payment.charged_back` /
    `payment.chargeback_reversed`. The event-type branch remains the documented
    contract until then.

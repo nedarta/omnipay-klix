@@ -1,5 +1,9 @@
 # Omnipay: Klix
 
+[![Latest Version](https://img.shields.io/packagist/v/nedarta/omnipay-klix.svg?style=flat-square)](https://packagist.org/packages/nedarta/omnipay-klix)
+[![PHP Version](https://img.shields.io/packagist/php-v/nedarta/omnipay-klix.svg?style=flat-square)](https://packagist.org/packages/nedarta/omnipay-klix)
+[![License](https://img.shields.io/packagist/l/nedarta/omnipay-klix.svg?style=flat-square)](https://packagist.org/packages/nedarta/omnipay-klix)
+
 [Omnipay](https://omnipay.thephpleague.com/) v3 gateway for **Klix** (by Citadele) hosted checkout.
 
 Supports the redirect purchase flow, status lookup, refunds, capture/release of
