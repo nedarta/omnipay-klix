@@ -159,16 +159,25 @@ directory inside the parent `PhpstormProjects` repo. One feature per commit.
 `tests/Mock/` fixtures are committed; no credentials are ever committed, including the
 publicly documented Klix test secrets (README links to them instead).
 
+## D-10 Refund response: two shapes, one response class
+
+**Decision.** `RefundResponse::isSuccessful()` accepts a refund `Payment` whose `status` is
+`success` / `succeeded` / `paid` (or absent) when `payment.payment_type === 'refund'`, and a
+Purchase in `pending_refund`. `isPending()` is true for `pending_refund` and `pending`.
+
+**Why.** The sandbox returns a Payment whose `status` is `"success"`, a field that is absent
+from the OpenAPI Payment schema (observed, not documented). Keying success off `id` alone
+would also accept unexpected error payloads, and keying it off the purchase statuses would
+reject every successful refund.
+
 ## Open items carried into implementation
 
-- Refund `client_name`: the OpenAPI schema marks it required, the description says it is
-  optional with a fallback to `client.full_name`. The package sends `clientName` when the
-  caller supplies it and omits it otherwise; the sandbox E2E run must confirm a refund
-  without it.
+- Refund `client_name` is **not** required: a partial refund without it succeeded on the
+  sandbox. The package still sends it when the caller supplies `clientName`.
 - `purchase.pending_redirect` is not exposed in v1. A purchase that ends in
   `pending_execute` returns to `returnUrl`, and `completePurchase()` reports pending.
-- Captured/held purchases and real webhook deliveries can only be captured with a completed
-  sandbox payment, so those fixtures arrive with the full browser E2E run. The shipped
-  `tests/E2E/SandboxTest.php` currently creates and fetches a purchase only.
+- Card payments, holds, partial captures, releases, refunds and a partially refunded purchase
+  now have real fixtures. A real webhook delivery is still missing and needs a public callback
+  URL; the signature verification is covered by Klix's signed example instead.
 - `Gateway::setKlixClient()` was added beyond the original sketch so the transport can be
   injected in tests and by applications with their own HTTP stack.

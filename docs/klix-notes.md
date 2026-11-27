@@ -175,7 +175,15 @@ Flow for a redirect purchase with `skip_capture = false`:
 
 `created` -> (`viewed`) -> `paid` on success, or `error` / `cancelled` / `expired` on failure. Bank/PIS payments can stop at `pending_execute` first and later become `paid`, `hold` or `error`.
 
-With `skip_capture = true`: `created` -> `hold` -> (`captured` = `paid`) or `released`. Refunds move `paid` -> `pending_refund` -> `refunded`, with the money movement represented by a separate `Payment` object.
+With `skip_capture = true`: `created` -> `hold` -> (`captured` = `paid`) or `released`. Refunds move `paid` -> `pending_refund` -> `refunded`, with the money movement represented by a separate `Payment` object. In practice a partial refund also moves the purchase to `refunded`, not just a full one.
+
+Observed status histories on the sandbox (2026-11-27):
+
+- card payment: `created -> viewed -> paid`
+- partial capture: `created -> viewed -> hold -> pending_capture -> paid`
+- release: `created -> viewed -> hold -> pending_release -> released`
+
+The `pending_*` stages can pass within the same second, so a fetch immediately after the call usually sees the final status.
 
 Mapping proposal for Omnipay (Phase 2 to confirm):
 
@@ -194,6 +202,7 @@ Mapping proposal for Omnipay (Phase 2 to confirm):
 - Every monetary field is an **integer in minor units** ("1 cent for EUR, 1 Yen for JPY").
 - `purchase.total` is computed by Klix from `products` (`price` x `quantity` - `discount`, plus tax), it is read-only.
 - Currency is per purchase, ISO 4217, default EUR. There is no currency in the request URL for purchases (only `payment_methods` takes `?currency=`).
+- A partial capture rewrites `purchase.total` down to the captured amount (observed: 3.00 held, 1.50 captured, `purchase.total` became 150) and releases the remainder.
 - Omnipay's `getAmountInteger()` already returns minor units for the selected currency, so the conversion is a straight pass-through. Item `price` from Omnipay is in major units and must be multiplied by `10^decimals` with rounding, or `getAmountInteger()` should be used when no items are supplied.
 
 ### 2.5 Errors
@@ -264,10 +273,21 @@ So the SDK example is a genuine signed payload (event `purchase.created`), and i
 
 - `POST /api/v1/purchases/{id}/refund/`, body `{"amount": <minor units>, "client_name": "<max 70 chars>"}`.
 - `amount` is optional; without it the whole `refundable_amount` is refunded.
-- The OpenAPI request schema lists `client_name` as **required**, while its description says optional with a fallback to `purchase.client.full_name`. Unresolved contradiction; to be tested against the sandbox in Phase 5.
-- Success (`200`) normally returns a **Payment** object. If the acquirer is slow it returns a **Purchase** with `status = pending_refund`, and the final `payment.refunded` webhook follows.
-- Failure returns `400` with code `purchase_refund_error`; details in `transaction_data.attempts[0].error`.
-- `Purchase.refund_availability` decides what is allowed: `all`, `full_only`, `partial_only`, `pis_all`, `pis_partial`, `none`. `refundable_amount` is the ceiling.
+- **`client_name` is not required.** The OpenAPI request schema lists it as required, but a
+  partial refund without it succeeded on the sandbox (observed 2026-11-27). Send it when the
+  caller provides one; otherwise omit it.
+- Success (`200`) normally returns a **Payment** object. If the acquirer is slow it returns a
+  **Purchase** with `status = pending_refund`, and the final `payment.refunded` webhook follows.
+- The Payment returned on success carries an **undocumented `status: "success"`** field (it is
+  not in the OpenAPI Payment schema). `is_outgoing` is `true` and `payment_type` is `refund`.
+- A partial refund still moves the purchase itself to `status = refunded` while
+  `refundable_amount` keeps the remainder. The purchase is therefore no longer `paid` for
+  status-mapping purposes.
+- Failure returns `400` with code `purchase_refund_error` (or
+  `purchase_refund_invalid_amount` for a non-positive amount); details in
+  `transaction_data.attempts[0].error`.
+- `Purchase.refund_availability` decides what is allowed: `all`, `full_only`,
+  `partial_only`, `pis_all`, `pis_partial`, `none`. `refundable_amount` is the ceiling.
 - Before payment `refund_availability = "none"` (observed).
 
 Consequence for the package: an Omnipay `refund()` is genuinely available, but its response cannot be modelled as a Purchase. It needs its own response class reading the `Payment` body, with a fallback for the `pending_refund` Purchase body.
@@ -287,7 +307,12 @@ Consequence for the package: an Omnipay `refund()` is genuinely available, but i
 | File | Origin | Content |
 |---|---|---|
 | `purchase-created.json` | observed on the sandbox, sanitized | full 201 body for a 1 EUR purchase |
-| `purchase-paid.json` | **constructed** from the OpenAPI schema | paid purchase with `payment` populated, `event_type: purchase.paid` |
+| `purchase-paid.json` | observed, sanitized | paid card purchase (`refund_availability: all`) |
+| `purchase-refunded.json` | observed, sanitized | purchase after a partial refund: `status = refunded`, `refundable_amount` reduced |
+| `purchase-hold.json` | observed, sanitized | `skip_capture` purchase after authorization: `status = hold` |
+| `purchase-captured.json` | observed, sanitized | partially captured purchase: `status = paid`, `purchase.total` reduced to the captured amount |
+| `purchase-released.json` | observed, sanitized | released authorization: `status = released` |
+| `refund-payment.json` | observed, sanitized | refund Payment with the undocumented `status: "success"` |
 | `error-validation-400.json` | observed, sanitized | status + field-map error body |
 | `error-unauthorized-401.json` | observed, sanitized | `__all__` array error body |
 | `error-not-found-404.json` | observed, sanitized | `{"detail": "Not found."}` |
@@ -295,9 +320,13 @@ Consequence for the package: an Omnipay `refund()` is genuinely available, but i
 | `callback-purchase-created.sig` | same | base64 `X-Signature` value |
 | `callback-public-key.pem` | same | PEM that verifies the pair |
 
-Sanitization: real purchase/client/company ids, the merchant identity, the client IP and the reference were replaced with placeholders. `is_test` stays `true`, `issued` keeps the observed `"2026-11-27"` string so the D2 defect is reproducible in tests.
+Sanitization: real purchase/client/company ids, the merchant identity, cardholder data,
+acquirer payloads, attempt IPs and reference were replaced. `is_test` is kept as observed
+(`false` on the full-flow test brand, see §7), and `issued` keeps the `"2026-11-27"` string so
+defect D2 is reproducible in tests.
 
-Not yet captured (needs a completed payment, Phase 5 E2E): a real `paid` purchase, a real refund Payment, a real captured/released purchase, and a real webhook delivery with its signature.
+Still not captured: a real webhook delivery with its `X-Signature` (needs a publicly reachable
+callback URL). The signature scheme itself is verified against Klix's published example.
 
 ## 7. Discrepancies (docs vs SDK vs observed)
 
@@ -310,11 +339,27 @@ Not yet captured (needs a completed payment, Phase 5 E2E): a real `paid` purchas
 | 5 | `client_name` required on refund | description says optional with fallback | test on sandbox; send `clientName` when available |
 | 6 | `payment_methods` rate limited to 1/min | not enforced client-side by the SDK | document, don't call in a loop |
 | 7 | `AGENTS.md`: redirect only, "refunds if supported" | refunds, capture, release, cancel are all supported and wrapped | scope question for the user |
+| 8 | Payment schema has no status field | refund Payments return `status: "success"` | handle it in `RefundResponse` |
+| 9 | refund `client_name` "required" in the request schema | omitted and the partial refund succeeded | send it only when the caller has one |
+| 10 | refunding is a Payment-level action | a **partial** refund still sets the purchase `status` to `refunded` | document; `isSuccessful()` is false afterwards |
+| 11 | `is_test` identifies test traffic | the full-flow test brand returned `is_test: false` | never rely on `is_test` to pick an environment |
+| 12 | partial capture amount is optional | it rewrites `purchase.total` to the captured amount | report the captured total, not the original |
+| 13 | `pending_capture` / `pending_release` imply a wait | both completed within the same second | treat them as pending but poll/fetch immediately |
 
-## 8. Open questions for Phase 2
+## 8. Resolved and remaining questions
 
-1. **Public API surface.** Minimum per `AGENTS.md`: `purchase`, `completePurchase`, `fetchTransaction`, `acceptNotification`, `refund`. Klix also supports capture, release and cancel (void). Do these ship in v1?
-2. **Adapter boundary.** The SDK creates its own Guzzle client (D9). Proposed: `Client\KlixClientInterface` with `createPurchase(array)`, `getPurchase(string)`, `refund(string, ?int, ?string)` etc., taking/returning plain arrays, implemented by an SDK-backed adapter (and a direct-HTTP adapter later if a field is missing, per D5). This also solves D1/D2/D3/D5 without forking the SDK.
-3. **Signing key configuration.** Require a `publicKey` gateway parameter (PEM), with the docs explaining which key to use for callbacks vs webhooks? Or also allow fetching it from `GET /public_key/` (cached)?
-4. **`testMode`.** Klix has no separate host, so `testMode` cannot switch a URL. Either it becomes a no-op kept for Omnipay convention, or it is dropped. Round-trip/E2E tests would use test credentials instead.
-5. **`client_name` on refund.** Omnipay's `refund()` has no customer name. Send `clientName` only if the caller passes it (a documented extension), or always omit and rely on the server fallback?
+Resolved during implementation:
+
+1. **Public API surface.** The user chose to include capture, void (cancel) and a separate
+   release, in addition to purchase/complete/fetch/notification/refund.
+2. **Adapter boundary.** `KlixClientInterface` speaks arrays; the SDK supplies transport only.
+3. **Signing key.** Required `publicKey` parameter.
+4. **`testMode`.** Stored no-op.
+5. **`client_name`.** Not required; sent only when supplied.
+
+Still open:
+
+- A live webhook delivery with a real `X-Signature` header has not been captured; it needs a
+  publicly reachable callback URL. The verification code is tested against Klix's own signed
+  example and a tampered body instead.
+- `pending_redirect` / `pending_redirect_delay` remain unexposed in v1.

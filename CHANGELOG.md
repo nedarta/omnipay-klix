@@ -2,7 +2,7 @@
 
 All notable changes to `nedarta/omnipay-klix` are documented here.
 
-## 0.1.0 - unreleased
+## 0.1.0 - 2026-11-27
 
 ### Added
 
@@ -20,7 +20,14 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 - Unit tests for payload mapping, status mapping, refunds, signature verification and the
   HTTP client, plus an opt-in sandbox test.
 
+### Verified against the sandbox
+
+- Card purchase, authorization hold, partial capture, release, partial refund and the
+  `refunded` purchase state; fixtures captured from those runs.
+- Callback signature verification against Klix's own signed example.
+
 ### Known limitations
 
 - `testMode` does not change the endpoint; Klix decides test vs live by credentials.
 - `pending_redirect` is not exposed.
+- A live webhook delivery is not part of the automated suite (needs a public callback URL).

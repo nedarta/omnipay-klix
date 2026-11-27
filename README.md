@@ -151,16 +151,17 @@ over 36 hours and may deliver duplicates, so handling must be idempotent.
 $response = $gateway->refund([
     'transactionReference' => $purchaseId,
     'amount'               => '5.00',        // omit for a full refund
-    'clientName'           => 'Janis Kalnins', // optional
+    'clientName'           => 'Janis Kalnins', // optional; Klix does not require it
 ])->send();
 
-$response->isSuccessful(); // accepted
+$response->isSuccessful(); // accepted; the returned Payment reports status "success"
 $response->isPending();    // Klix returned pending_refund; wait for payment.refunded
 $response->getRefundId();
 ```
 
 Klix only refunds paid purchases; check `refund_availability` / `refundable_amount`
-on the fetched purchase when in doubt.
+on the fetched purchase when in doubt. Even a partial refund moves the purchase to
+`status = refunded`, so a later `fetchTransaction()` no longer reports it as `paid`.
 
 ## Capture, release and void
 
@@ -198,8 +199,9 @@ The API key is never included in error messages or exceptions.
 ## Testing against Klix
 
 Klix publishes shared **test** credentials and test cards at
-<https://developers.klix.app/test-environment/>. There is no separate test host:
-a purchase created with a test secret comes back with `is_test: true`.
+<https://developers.klix.app/test-environment/>. There is no separate test host: the
+credentials decide. Do not rely on the `is_test` flag to detect test traffic — Klix's
+own full-flow test brand returns `is_test: false` (observed).
 
 The package's own sandbox smoke test is opt-in and reads `KLIX_BRAND_ID` /
 `KLIX_API_KEY`:
@@ -209,7 +211,8 @@ vendor/bin/phpunit --testsuite e2e
 ```
 
 It creates a purchase and fetches it back from the sandbox, and is skipped
-without those environment variables. It never touches the live API.
+without those environment variables. It never touches the live API. The full
+browser flow that produced the fixtures is documented in [docs/e2e.md](docs/e2e.md).
 
 ## Yii2 example
 
