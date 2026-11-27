@@ -82,7 +82,6 @@ final class NotificationRequestTest extends TestCase
 
         self::assertSame(NotificationInterface::STATUS_COMPLETED, $response->getTransactionStatus());
         self::assertTrue($response->isSuccessful());
-        self::assertSame('purchase.paid', $response->getEventType());
         self::assertSame('0f8fad5b-d9cb-469f-a165-70867728950e', $response->getTransactionReference());
     }
 

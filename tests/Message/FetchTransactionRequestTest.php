@@ -86,6 +86,66 @@ final class FetchTransactionRequestTest extends TestCase
         self::assertSame(100, $response->getAmountInteger());
     }
 
+    public function testAReleasingHoldIsPending(): void
+    {
+        $client = new MockKlixClient();
+        $client->getPurchaseResponse = $this->fixture('purchase-hold.json');
+
+        $response = $this->gateway($client)->fetchTransaction([
+            'transactionReference' => '5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d',
+        ])->send();
+
+        self::assertFalse($response->isSuccessful());
+        self::assertTrue($response->isPending());
+        self::assertFalse($response->isCancelled());
+        self::assertSame('hold', $response->getStatus());
+    }
+
+    public function testAPartiallyCapturedPurchaseReportsTheCapturedTotal(): void
+    {
+        $client = new MockKlixClient();
+        $client->getPurchaseResponse = $this->fixture('purchase-captured.json');
+
+        $response = $this->gateway($client)->fetchTransaction([
+            'transactionReference' => '6b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e',
+        ])->send();
+
+        self::assertTrue($response->isSuccessful());
+        self::assertSame('paid', $response->getStatus());
+        self::assertSame(150, $response->getAmountInteger());
+    }
+
+    public function testAReleasedPurchaseIsNeitherSuccessfulNorCancelled(): void
+    {
+        $client = new MockKlixClient();
+        $client->getPurchaseResponse = $this->fixture('purchase-released.json');
+
+        $response = $this->gateway($client)->fetchTransaction([
+            'transactionReference' => '7c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f',
+        ])->send();
+
+        self::assertFalse($response->isSuccessful());
+        self::assertFalse($response->isPending());
+        self::assertFalse($response->isCancelled());
+        self::assertSame('released', $response->getStatus());
+        self::assertSame(200, $response->getAmountInteger());
+    }
+
+    public function testAPartiallyRefundedPurchaseIsNoLongerSuccessful(): void
+    {
+        $client = new MockKlixClient();
+        $client->getPurchaseResponse = $this->fixture('purchase-refunded.json');
+
+        $response = $this->gateway($client)->fetchTransaction([
+            'transactionReference' => '8d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f60',
+        ])->send();
+
+        self::assertFalse($response->isSuccessful());
+        self::assertFalse($response->isPending());
+        self::assertFalse($response->isCancelled());
+        self::assertSame('refunded', $response->getStatus());
+    }
+
     public function testAnUnknownPurchaseBecomesAnErrorResponse(): void
     {
         $client = new MockKlixClient();

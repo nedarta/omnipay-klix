@@ -1,0 +1,213 @@
+{
+    "client": {
+        "client_type": null,
+        "email": "buyer@example.com",
+        "phone": "",
+        "full_name": "",
+        "personal_code": "",
+        "legal_name": "",
+        "brand_name": "",
+        "registration_number": "",
+        "tax_number": "",
+        "bank_account": "",
+        "bank_code": "",
+        "street_address": "",
+        "city": "",
+        "zip_code": "",
+        "country": "",
+        "state": "",
+        "shipping_street_address": "",
+        "shipping_city": "",
+        "shipping_zip_code": "",
+        "shipping_country": "",
+        "shipping_state": "",
+        "cc": [],
+        "bcc": [],
+        "delivery_methods": [
+            {
+                "method": "email",
+                "options": ""
+            }
+        ]
+    },
+    "purchase": {
+        "currency": "EUR",
+        "products": [
+            {
+                "name": "Omnipay E2E E2E-CARD-1",
+                "price": 200,
+                "quantity": "1.0000",
+                "discount": 0,
+                "tax_percent": "0.00",
+                "category": "",
+                "total_price_override": null
+            }
+        ],
+        "language": "lv",
+        "notes": "",
+        "debt": 0,
+        "subtotal_override": null,
+        "total_tax_override": null,
+        "total_discount_override": null,
+        "total_override": 200,
+        "total": 200,
+        "request_client_details": [],
+        "timezone": "Europe/Riga",
+        "due_strict": false,
+        "email_message": "",
+        "shipping_options": [],
+        "payment_method_details": [],
+        "has_upsell_products": false,
+        "single_attempt": false,
+        "metadata": []
+    },
+    "payment": {
+        "is_outgoing": false,
+        "payment_type": "purchase",
+        "amount": 200,
+        "currency": "EUR",
+        "net_amount": 200,
+        "fee_amount": 0,
+        "pending_amount": 0,
+        "pending_unfreeze_on": null,
+        "description": "",
+        "paid_on": 1764304040,
+        "remote_paid_on": 1764304035
+    },
+    "issuer_details": {
+        "website": "",
+        "legal_street_address": "Example street 1",
+        "legal_country": "LV",
+        "legal_city": "Riga",
+        "legal_zip_code": "LV1010",
+        "bank_accounts": [
+            {
+                "bank_account": "LV00TEST0000000000000",
+                "bank_code": "TESTLV22"
+            }
+        ],
+        "legal_name": "EXAMPLE MERCHANT SIA",
+        "brand_name": "Example Shop",
+        "registration_number": "40000000000",
+        "tax_number": ""
+    },
+    "transaction_data": {
+        "payment_method": "klix",
+        "flow": "payform",
+        "country": "",
+        "card_region": "",
+        "attempts": [
+            {
+                "type": "refund",
+                "successful": true,
+                "payment_method": "klix",
+                "flow": "payform",
+                "country": "",
+                "client_ip": "203.0.113.10",
+                "processing_time": 1764304035,
+                "error": null,
+                "extra": {
+                    "masked_pan": "400000******0002",
+                    "three_d_secure": true,
+                    "expiry_month": 6,
+                    "expiry_year": 2028,
+                    "cardholder_name": "Test Buyer"
+                }
+            },
+            {
+                "type": "execute",
+                "successful": true,
+                "payment_method": "klix",
+                "flow": "payform",
+                "country": "",
+                "client_ip": "203.0.113.10",
+                "processing_time": 1764304035,
+                "error": null,
+                "extra": {
+                    "masked_pan": "400000******0002",
+                    "three_d_secure": true,
+                    "expiry_month": 6,
+                    "expiry_year": 2028,
+                    "cardholder_name": "Test Buyer"
+                }
+            }
+        ]
+    },
+    "status": "refunded",
+    "status_history": [
+        {
+            "status": "created",
+            "timestamp": 1764304000
+        },
+        {
+            "status": "viewed",
+            "timestamp": 1764304030
+        },
+        {
+            "status": "paid",
+            "timestamp": 1764304060
+        },
+        {
+            "status": "pending_refund",
+            "timestamp": 1764304090
+        },
+        {
+            "status": "refunded",
+            "timestamp": 1764304120,
+            "related_object": {
+                "id": "6ada6742-025b-4c09-be1c-441c69c22d76",
+                "type": "payment"
+            }
+        }
+    ],
+    "viewed_on": 1795774090,
+    "force_recurring": false,
+    "company_id": "c0ffee00-0000-4000-8000-000000000001",
+    "is_test": false,
+    "user_id": null,
+    "brand_id": "00000000-0000-4000-8000-000000000002",
+    "billing_template_id": null,
+    "order_id": null,
+    "client_id": "b1a2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+    "send_receipt": false,
+    "is_recurring_token": false,
+    "recurring_token": null,
+    "skip_capture": false,
+    "reference_generated": "KL947874",
+    "reference": "ORDER-1005",
+    "issued": "2026-11-27",
+    "due": 1795777680,
+    "refund_availability": "partial_only",
+    "refundable_amount": 150,
+    "currency_conversion": null,
+    "payment_method_whitelist": null,
+    "success_redirect": "https://example.com/klix/ok",
+    "failure_redirect": "https://example.com/klix/fail",
+    "cancel_redirect": "",
+    "pending_redirect": "",
+    "pending_redirect_delay": 0,
+    "success_callback": "",
+    "marked_as_paid": false,
+    "upsell_campaigns": [],
+    "referral_campaign_id": null,
+    "referral_code": null,
+    "referral_code_details": null,
+    "referral_code_generated": null,
+    "retain_level_details": null,
+    "can_retrieve": false,
+    "can_chargeback": false,
+    "can_reverse_chargeback": false,
+    "tags": [],
+    "creator_agent": "",
+    "platform": "api",
+    "product": "purchases",
+    "created_from_ip": "203.0.113.10",
+    "source_platform": null,
+    "invoice_url": null,
+    "checkout_url": "https://portal.klix.app/p/8d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f60/",
+    "direct_post_url": null,
+    "created_on": 1764304000,
+    "updated_on": 1764304060,
+    "type": "purchase",
+    "id": "8d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f60"
+}

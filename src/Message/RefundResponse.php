@@ -3,8 +3,11 @@
 namespace Omnipay\Klix\Message;
 
 /**
- * A refund accepted by Klix. `isPending()` is true while the acquirer has not
- * finished the refund (`status = pending_refund`).
+ * A refund accepted by Klix.
+ *
+ * Klix answers with a Payment object whose `status` is `success` (observed on
+ * the sandbox; not part of the documented Payment schema), or with the Purchase
+ * itself in status `pending_refund` when the acquirer is slow.
  */
 final class RefundResponse extends AbstractResponse
 {
@@ -16,11 +19,18 @@ final class RefundResponse extends AbstractResponse
             return true;
         }
 
-        if ($status !== null) {
-            return false;
+        if ($this->isRefundPayment()) {
+            return $status === null || in_array($status, ['success', 'succeeded', 'paid'], true);
         }
 
-        return $this->getTransactionReference() !== null;
+        return false;
+    }
+
+    public function isPending(): bool
+    {
+        $status = $this->getStatus();
+
+        return $status === 'pending_refund' || $status === 'pending';
     }
 
     public function isRedirect(): bool
@@ -35,5 +45,12 @@ final class RefundResponse extends AbstractResponse
     public function getRefundId(): ?string
     {
         return $this->getTransactionReference();
+    }
+
+    private function isRefundPayment(): bool
+    {
+        $payment = $this->payload()['payment'] ?? null;
+
+        return is_array($payment) && ($payment['payment_type'] ?? null) === 'refund';
     }
 }

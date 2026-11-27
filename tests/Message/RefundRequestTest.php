@@ -51,6 +51,42 @@ final class RefundRequestTest extends TestCase
         ]], $client->calls);
     }
 
+    public function testARefundPaymentWhoseStatusIsSuccessIsSuccessful(): void
+    {
+        $client = new MockKlixClient();
+        $client->refundResponse = [
+            'id' => 'refund-id',
+            'status' => 'success',
+            'payment' => ['amount' => 100, 'currency' => 'EUR', 'payment_type' => 'refund'],
+            'related_to' => ['type' => 'purchase', 'id' => 'purchase-id'],
+        ];
+
+        $response = $this->gateway($client)->refund([
+            'transactionReference' => 'purchase-id',
+        ])->send();
+
+        self::assertTrue($response->isSuccessful());
+        self::assertFalse($response->isPending());
+        self::assertSame('refund-id', $response->getRefundId());
+    }
+
+    public function testTheObservedRefundPaymentIsSuccessful(): void
+    {
+        $client = new MockKlixClient();
+        $client->refundResponse = $this->fixture('refund-payment.json');
+
+        $response = $this->gateway($client)->refund([
+            'transactionReference' => '0f8fad5b-d9cb-469f-a165-70867728950e',
+        ])->send();
+
+        self::assertInstanceOf(RefundResponse::class, $response);
+        self::assertTrue($response->isSuccessful());
+        self::assertFalse($response->isPending());
+        self::assertSame('success', $response->getStatus());
+        self::assertSame('99999999-8888-7777-6666-555555555555', $response->getRefundId());
+        self::assertSame(50, $response->getAmountInteger());
+    }
+
     public function testAPendingRefundIsAcceptedButPending(): void
     {
         $client = new MockKlixClient();
