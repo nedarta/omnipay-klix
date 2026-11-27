@@ -33,6 +33,8 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 
 ### Changed
 
+- The default `KlixClient` (and its Guzzle client) is created once per request and
+  reused instead of being rebuilt on every `getKlixClient()` call.
 - **Behaviour change:** refund and chargeback notifications no longer report
   `STATUS_COMPLETED`/`STATUS_FAILED`. They return `STATUS_PENDING` and
   `isSuccessful()` is false, so a fulfilment handler can never act on a reversal;

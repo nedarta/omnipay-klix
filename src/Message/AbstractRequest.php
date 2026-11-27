@@ -11,6 +11,7 @@ use Omnipay\Klix\Exception\KlixApiException;
 
 abstract class AbstractRequest extends CommonAbstractRequest
 {
+    private ?KlixClientInterface $resolvedClient = null;
     public function getBrandId(): ?string
     {
         return $this->stringParameter('brandId');
@@ -57,7 +58,7 @@ abstract class AbstractRequest extends CommonAbstractRequest
             return $client;
         }
 
-        return new KlixSdkClient(
+        return $this->resolvedClient ??= new KlixSdkClient(
             $this->requireParameter('brandId'),
             $this->requireParameter('apiKey'),
             $this->getEndpoint()

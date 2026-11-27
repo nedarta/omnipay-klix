@@ -211,6 +211,19 @@ final class PurchaseRequestTest extends TestCase
         $request->getData();
     }
 
+    public function testTheKlixClientIsReusedWithinARequest(): void
+    {
+        $request = $this->gateway()->purchase([
+            'amount' => '1.00',
+            'currency' => 'EUR',
+            'returnUrl' => 'https://shop.test/ok',
+            'description' => 'Order',
+            'clientEmail' => 'buyer@example.com',
+        ]);
+
+        self::assertSame($request->getKlixClient(), $request->getKlixClient());
+    }
+
     public function testSendReturnsARedirectToTheCheckout(): void
     {
         $client = new MockKlixClient();
