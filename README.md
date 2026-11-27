@@ -48,6 +48,21 @@ $gateway->setKlixClient(new KlixSdkClient(
 Any custom `Omnipay\Klix\Client\KlixClientInterface` implementation works too; tests
 use `setKlixClient()` with an in-memory double.
 
+## Docker
+
+A minimal PHP 8.0 image with git, unzip and Composer is included:
+
+```bash
+docker build -t omnipay-klix:php80 .
+docker run --rm -v "$PWD":/app -w /app omnipay-klix:php80 \
+  bash -c 'composer update --prefer-lowest --prefer-stable --no-interaction \
+           && vendor/bin/phpunit --testsuite Klix'
+```
+
+On PowerShell use `-v "${PWD}:/app"`. `vendor/` and `composer.lock` are excluded
+from the build context; dependencies resolve inside the container, so nothing
+generated there is committed.
+
 ## Gateway parameters
 
 | Parameter | Required | Description |

@@ -2,6 +2,13 @@
 
 All notable changes to `nedarta/omnipay-klix` are documented here.
 
+## Unreleased
+
+### Added
+
+- Minimal PHP 8.0 `Dockerfile` (git, unzip, Composer) plus `.dockerignore`, so the
+  lowest-dependency suite can run without installing PHP or Composer on the host.
+
 ## 0.2.0 - 2026-11-27
 
 ### Added
