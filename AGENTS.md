@@ -130,6 +130,19 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
    Ubuntu 26.04 WSL distro's ondrej PPA ships only PHP 8.5 (no php8.0 packages), so
    the PHP 8.0 floor is verified only via platform-resolved dependencies and a
    PHP 8.1 run.
+
+   To close it, use Docker (`Dockerfile`, `php:8.0-cli`) or an Ubuntu 22.04/24.04
+   WSL distro:
+
+   ```bash
+   sudo add-apt-repository ppa:ondrej/php && sudo apt update
+   sudo apt install php8.0-cli php8.0-xml php8.0-mbstring php8.0-curl php8.0-zip unzip
+   php8.0 -m | grep -i openssl   # OpenSSL ships inside php8.0-cli/php8.0-common
+   ```
+
+   There is no `php8.0-openssl` package on Debian or Ubuntu; `ext-openssl` is
+   satisfied by the `openssl` module of the `php8.0-cli` / `php8.0-common`
+   packages, so that check is the way to confirm it.
 2. **Optional:** `pending_execute` coverage needs a slow bank/PIS sandbox; the
    `pendingRedirect` wiring is unit-tested only.
 3. **Optional, after 0.2.x:** add `NotificationResponse::isReversal()` so callers
