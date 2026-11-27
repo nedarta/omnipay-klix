@@ -10,7 +10,7 @@ for continuing the work.
 | Phase | State |
 |---|---|
 | 1. Research | done — `docs/klix-notes.md` |
-| 2. Design decisions | done — `docs/decisions.md` (D-01 … D-14) |
+| 2. Design decisions | done — `docs/decisions.md` (D-01 … D-15) |
 | 3. Scaffold | done |
 | 4. Implementation | done |
 | 5. Testing | done for unit + sandbox; live webhook delivery outstanding |
@@ -83,6 +83,7 @@ is in `docs/klix-notes.md`.
 | D-12 | Errors sanitize transport exceptions; no Guzzle request, no trace arguments |
 | D-13 | Item totals use exact decimal/integer arithmetic; quantities must be positive decimals |
 | D-14 | `release()` has no `supports*` flag because Omnipay defines none |
+| D-15 | Only `purchase.paid`/`purchase.captured` are `STATUS_COMPLETED`; refund/chargeback events are pending |
 
 ## Tooling (MCP)
 
