@@ -132,10 +132,14 @@ cross-checked after the return.
 | Klix status | Omnipay |
 |---|---|
 | `paid` | `isSuccessful()` |
-| `created`, `sent`, `viewed`, `hold`, `preauthorized`, `overdue`, `pending_*` | `isPending()` |
+| `hold`, `preauthorized` | `isPending()` and `isAuthorized()` (funds reserved, not captured) |
+| `created`, `sent`, `viewed`, `overdue`, `pending_*` | `isPending()` |
 | `cancelled`, `expired` | `isCancelled()` |
 | `error` | `isFailed()` |
 | `released`, `refunded`, `chargeback` | none of the above |
+
+A `hold` is a successful authorization, not a payment: `isSuccessful()` stays false
+and `isAuthorized()` is the accessor to branch on before `capture()` or `release()`.
 
 ## Webhooks and success callbacks
 

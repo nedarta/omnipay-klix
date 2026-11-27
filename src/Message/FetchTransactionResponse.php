@@ -18,6 +18,20 @@ class FetchTransactionResponse extends AbstractResponse
     }
 
     /**
+     * True when the payment is authorized but not captured.
+     *
+     * `hold` is confirmed by the sandbox fixture; `preauthorized` is documented
+     * by Klix but was not observed. `isSuccessful()` and `isPending()` keep
+     * their previous meaning.
+     */
+    public function isAuthorized(): bool
+    {
+        $status = $this->getStatus();
+
+        return $status === 'hold' || $status === 'preauthorized';
+    }
+
+    /**
      * Klix error code of the last payment attempt, if any.
      */
     public function getPaymentErrorCode(): ?string

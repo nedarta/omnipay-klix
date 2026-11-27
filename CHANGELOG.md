@@ -9,6 +9,9 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 - `AbstractResponse::getTransactionId()` returns Klix's `reference` (the merchant
   `transactionId`), so fetch/complete/notification responses can be cross-checked
   against the order.
+- `FetchTransactionResponse::isAuthorized()` reports `hold`/`preauthorized`
+  purchases (funds reserved, not captured) without changing `isSuccessful()` or
+  `isPending()`.
 - `RefundResponse::isSettled()` distinguishes a completed refund from an accepted
   one (`isSuccessful()` / `isPending()`).
 - Reusable client contract test suite for `KlixClientInterface` implementations.

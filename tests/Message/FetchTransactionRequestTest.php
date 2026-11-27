@@ -28,6 +28,7 @@ final class FetchTransactionRequestTest extends TestCase
         self::assertSame('paid', $response->getStatus());
         self::assertSame(100, $response->getAmountInteger());
         self::assertSame('EUR', $response->getCurrency());
+        self::assertFalse($response->isAuthorized());
         self::assertSame('0f8fad5b-d9cb-469f-a165-70867728950e', $response->getTransactionReference());
         self::assertSame('ORDER-1001', $response->getTransactionId());
         self::assertSame([['getPurchase', ['0f8fad5b-d9cb-469f-a165-70867728950e']]], $this->calls($client));
@@ -115,8 +116,26 @@ final class FetchTransactionRequestTest extends TestCase
 
         self::assertFalse($response->isSuccessful());
         self::assertTrue($response->isPending());
+        self::assertTrue($response->isAuthorized());
         self::assertFalse($response->isCancelled());
         self::assertSame('hold', $response->getStatus());
+    }
+
+    public function testAPreauthorizedPurchaseIsAuthorized(): void
+    {
+        $purchase = $this->fixture('purchase-created.json');
+        $purchase['status'] = 'preauthorized';
+
+        $client = new MockKlixClient();
+        $client->getPurchaseResponse = $purchase;
+
+        $response = $this->gateway($client)->fetchTransaction([
+            'transactionReference' => '0f8fad5b-d9cb-469f-a165-70867728950e',
+        ])->send();
+
+        self::assertTrue($response->isAuthorized());
+        self::assertTrue($response->isPending());
+        self::assertFalse($response->isSuccessful());
     }
 
     public function testAPartiallyCapturedPurchaseReportsTheCapturedTotal(): void
