@@ -278,16 +278,36 @@ So the SDK example is a genuine signed payload (event `purchase.created`), and i
 
 `payment.refunded` delivers a **Payment**, not a Purchase — it has `related_to: {type: "purchase", id: ...}`.
 
-### 3.4 Verification status (2026-11-27)
+### 3.4 Verified delivery (2026-11-27, observed, not documented)
 
-- The signing scheme is verified against Klix's own signed example, including tampering.
-- `purchase.paid` and `payment.refunded` payload shapes are covered by tests that
-  generate real RSA signatures, using the documented payload contract and the
-  observed Purchase/Payment fixtures. No payload structure was invented.
-- **No live delivery has been received.** That needs a public callback URL; the
-  procedure is documented in `docs/e2e.md` and the gap is tracked in issue #1.
-- The delivery body must be verified byte-for-byte; Klix retries for up to 36 hours
-  and can deliver duplicates.
+A real sandbox purchase was paid and refunded with a temporary public capture endpoint
+(now removed), with both a `success_callback` and a webhook registered for
+`purchase.paid` + `payment.refunded`:
+
+| Observation | Result |
+|---|---|
+| `success_callback` for the payment | arrived ~25 s after payment, `event_type = purchase.paid`, `status = paid` |
+| Webhook for the payment | arrived ~25 s after the callback, same event and body |
+| Callback vs webhook body | byte-identical (SHA-256 `cae7d296…`); only the signature differs |
+| Callback signature | verifies with the company key from `GET /public_key/`, fails with the webhook key |
+| Webhook signature | verifies with the webhook's own `public_key`, fails with the company key |
+| `X-Signature` | 512 base64 characters (3072-bit RSA); `openssl dgst -sha256 -verify` agrees with the package |
+| Headers | `Content-Type: application/json`, `User-Agent: Webhooks/v1` for **both** mechanisms, `X-Signature` |
+| Refund | no `success_callback`; one webhook arrived ~90 s after the refund |
+| Refund event | `event_type = payment.refunded`, `status = success`, `payment_type = refund`, `related_to` = purchase id (SHA-256 `7acc514d…`) |
+| Retries/duplicates | none observed for our events while the endpoint answered 200 |
+
+Additional findings:
+
+- The shared test brand is used by other testers: the webhook also delivered an unrelated
+  `purchase.paid` for a different purchase. Test webhooks are brand-wide.
+- `is_test` was `false` on the full-flow test brand again.
+- Raw bodies contain the API caller's `created_from_ip` and acquirer attempt metadata. Because
+  the body is signed, it cannot be sanitized without breaking the signature, so **no raw
+  callback fixture is committed**. The paid/refunded shapes remain covered by tests that
+  generate real RSA signatures.
+- The delivery body must be verified byte-for-byte; Klix retries for up to 36 hours and can
+  deliver duplicates.
 
 ## 4. Refunds
 

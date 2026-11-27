@@ -13,7 +13,7 @@ for continuing the work.
 | 2. Design decisions | done — `docs/decisions.md` (D-01 … D-15) |
 | 3. Scaffold | done |
 | 4. Implementation | done |
-| 5. Testing | done for unit + sandbox; live webhook delivery outstanding |
+| 5. Testing | done: unit, sandbox E2E and real signed callbacks/webhooks |
 | 6. Docs and release | docs/CHANGELOG done; tags v0.1.0–v0.2.1 released; Packagist live |
 
 Repository: <https://github.com/nedarta/omnipay-klix> (public, `main`).
@@ -60,8 +60,10 @@ These replace the initial guesses in the old brief:
   newer fields absent). The gateway bypasses them and speaks arrays.
 - Transport failures are sanitized: no Guzzle request, no Authorization header and
   no trace arguments are retained.
-- A live webhook delivery has still not been observed; the contract is covered by
-  tests with real RSA signatures and Klix's signed example.
+- Real signed deliveries were observed on 2026-11-27: `success_callback` signed by the
+  company key, webhook signed by its own key, `purchase.paid` via both, and
+  `payment.refunded` via the webhook. No raw body fixture is committed because the
+  signed body contains the API caller's `created_from_ip`.
 
 Full detail, including SDK defects D1–D10 and doc/SDK/observed discrepancies,
 is in `docs/klix-notes.md`.
@@ -120,16 +122,16 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
 
 ## Remaining work
 
-1. **Live webhook delivery.** Needs a public callback URL (tunnel or staging host)
-   to capture a real `X-Signature` delivery and add it as a fixture.
-2. **CI blocked externally.** GitHub Actions jobs fail to start with "account is
+1. **CI blocked externally.** GitHub Actions jobs fail to start with "account is
    locked due to a billing issue"; resolve in GitHub billing, then rerun the run
    for `main`. The workflow validates `composer.json`, resolves dependencies per
    PHP version (no lock file is committed) and includes a PHP 8.0
-   `--prefer-lowest` job; it is locally verified on PHPUnit 9.6 and 11.
-3. **Optional:** `pending_execute` coverage needs a slow bank/PIS sandbox; the
+   `--prefer-lowest` job. It has not run on a runner; Docker is unavailable on the
+   maintainer machine, so the PHP 8.0 floor is verified only via platform-resolved
+   dependencies and a PHP 8.1 run.
+2. **Optional:** `pending_execute` coverage needs a slow bank/PIS sandbox; the
    `pendingRedirect` wiring is unit-tested only.
-4. **Optional, after 0.2.x:** add `NotificationResponse::isReversal()` so callers
+3. **Optional, after 0.2.x:** add `NotificationResponse::isReversal()` so callers
    need not string-match `payment.refunded` / `payment.charged_back` /
    `payment.chargeback_reversed`. The event-type branch remains the documented
    contract until then.
@@ -149,7 +151,8 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
 - [x] Unit tests pass, PHPStan level 8 clean, CS-Fixer clean.
 - [x] Sandbox E2E flow passed: purchase, redirect, completion, refund, hold,
       partial capture, release.
-- [ ] Notification path exercised by a real webhook delivery.
+- [x] Notification path exercised by a real webhook delivery (and a real
+      `success_callback`); raw fixture intentionally not committed.
 - [x] README matches actual behaviour.
 - [x] `docs/klix-notes.md` and `docs/decisions.md` complete, observed behaviour
       marked as such.

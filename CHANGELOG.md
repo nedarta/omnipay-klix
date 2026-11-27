@@ -9,6 +9,14 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 - Minimal PHP 8.0 `Dockerfile` (git, unzip, Composer) plus `.dockerignore`, so the
   lowest-dependency suite can run without installing PHP or Composer on the host.
 
+### Verified
+
+- Captured real sandbox deliveries through a temporary public endpoint: `purchase.paid`
+  as both `success_callback` (company key) and webhook (webhook key), and
+  `payment.refunded` as a webhook (webhook key). Both signatures were confirmed with
+  `acceptNotification()` and independently with `openssl dgst -sha256 -verify`.
+  No raw fixture is committed because the signed body embeds the API caller's IP.
+
 ### Fixed
 
 - `php-http/discovery` is explicitly disabled under `config.allow-plugins`, so

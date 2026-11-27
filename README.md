@@ -230,9 +230,10 @@ fulfilling an order.
 
 The signature and payload shapes (`purchase.paid`, `payment.refunded`, duplicate
 deliveries, unknown events, missing `related_to`) are covered by tests using real
-RSA signatures. A live delivery from Klix has not been captured yet because it
-needs a public callback URL; see [docs/e2e.md](docs/e2e.md) for the manual
-procedure and current status.
+RSA signatures. Real sandbox deliveries have also been verified: `purchase.paid`
+arrived as both a `success_callback` and a webhook, and `payment.refunded` as a
+webhook, each with the expected key. See [docs/e2e.md](docs/e2e.md) for the evidence
+and how to repeat it.
 
 ## Refund
 
@@ -325,8 +326,9 @@ browser flow that produced the fixtures is documented in [docs/e2e.md](docs/e2e.
 - The customer email is required by Klix; provide `clientEmail` or a `card` with an email.
 - `pending_execute` is not reproducible on the published test brands, so `pendingRedirect`
   handling is unit-tested only.
-- No live webhook delivery has been captured yet; signature verification and payload
-  shapes are tested against the documented contract.
+- Raw signed callback fixtures are not committed: the body embeds the caller IP and
+  cannot be redacted without breaking the signature. Generated-signature tests cover
+  the same shapes; see `docs/e2e.md`.
 - Billing templates, subscriptions and payouts are out of scope.
 - The `reference` field cannot be used to look a purchase up; always persist the id.
 

@@ -36,31 +36,41 @@ The same page works for the authorization flow: create the purchase with
 `'skipCapture' => true`, pay, and the purchase lands in `hold`. Then call
 `capture()` (optionally with an amount) or `release()`.
 
-## Webhook verification (manual procedure)
+## Webhook verification
 
-Automated tests generate real RSA-SHA256 signatures with a throwaway key
-(`tests/SignatureFactory.php` + `tests/Mock/openssl.cnf`) and cover the documented
-contract: `purchase.paid`, `payment.refunded`, invalid/missing signature, empty
-body, duplicate deliveries, unknown events, missing `related_to`, and deliveries
-before the customer returns. That proves the verification code, not Klix's
-delivery path.
+Performed against the sandbox on 2026-11-27 with a temporary public endpoint
+(cloudflared quick tunnel), one purchase paid by test card, a partial refund, and
+both a `success_callback` and a webhook subscribed to `purchase.paid` +
+`payment.refunded`:
 
-A live delivery has **not** been captured. To do it:
+- `purchase.paid` arrived twice: once as `success_callback`, once as a webhook,
+  with byte-identical bodies.
+- The callback verified with the company key from `GET /api/v1/public_key/`; the
+  webhook verified with its own `public_key`. Cross-verification failed.
+- `payment.refunded` arrived as a webhook only, with `status: success`,
+  `payment_type: refund` and `related_to` pointing at the purchase.
+- `acceptNotification()` matched both events against D-15, and
+  `openssl dgst -sha256 -verify` independently agreed on both signatures.
+- No retries or duplicates were observed while the endpoint answered 200.
+
+The raw bodies are not committed: they embed the API caller's `created_from_ip` and
+acquirer attempt metadata, and the signature forbids redaction. Payload shapes stay
+covered by generated-signature tests.
+
+To repeat it:
 
 1. Expose a local endpoint with a tunnel (`cloudflared tunnel --url http://localhost:8080`,
    ngrok, or a staging host).
 2. Create a purchase with `notifyUrl` set to the public endpoint and pay it with a
-   test card. For webhooks, register the same URL in the merchant portal and
-   subscribe to `purchase.paid`.
+   test card. For webhooks, register the same URL and subscribe to `purchase.paid`
+   and `payment.refunded`.
 3. Store the raw body, the `X-Signature` header and all headers. Do not re-encode
    the body before verifying.
 4. Run `$gateway->acceptNotification()` with the matching key:
    `GET /api/v1/public_key/` for `success_callback`, the webhook's own
    `publicKey` for webhook deliveries.
-5. Sanitize the captured payload and add it plus the signature and public key to
-   `tests/Mock/`; add a regression test.
-
-Until that run is done, treat live delivery as unverified.
+5. Do not commit the raw body unless you accept that it contains the caller IP;
+   otherwise keep the generated-signature tests as the offline coverage.
 
 ## What was verified on 2026-11-27
 
@@ -72,6 +82,8 @@ Until that run is done, treat live delivery as unverified.
 | Hold, 3.00 EUR (`skipCapture`) | `hold`, `refund_availability: none` |
 | Partial capture 1.50 | `hold -> pending_capture -> paid`, `purchase.total` became 150 |
 | Release, 2.00 EUR | `hold -> pending_release -> released` |
+| Signed `success_callback` | verified with the company key; `purchase.paid` |
+| Signed webhook | verified with the webhook key; `purchase.paid`, later `payment.refunded` |
 | Full-flow test brand `is_test` | `false` — do not use it to detect test traffic |
 
 ## Fixtures
@@ -85,5 +97,5 @@ protected from line-ending conversion by `.gitattributes`.
 
 ## Not covered yet
 
-- A real webhook/`success_callback` delivery (procedure above).
 - `pending_execute` purchases (slow bank/PIS payments), which need a bank sandbox.
+- A raw signed-delivery fixture: blocked by the caller IP embedded in the body.
