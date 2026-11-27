@@ -126,9 +126,10 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
    locked due to a billing issue"; resolve in GitHub billing, then rerun the run
    for `main`. The workflow validates `composer.json`, resolves dependencies per
    PHP version (no lock file is committed) and includes a PHP 8.0
-   `--prefer-lowest` job. It has not run on a runner; Docker is unavailable on the
-   maintainer machine, so the PHP 8.0 floor is verified only via platform-resolved
-   dependencies and a PHP 8.1 run.
+   `--prefer-lowest` job. It has not run on a runner. Docker is unavailable, and the
+   Ubuntu 26.04 WSL distro's ondrej PPA ships only PHP 8.5 (no php8.0 packages), so
+   the PHP 8.0 floor is verified only via platform-resolved dependencies and a
+   PHP 8.1 run.
 2. **Optional:** `pending_execute` coverage needs a slow bank/PIS sandbox; the
    `pendingRedirect` wiring is unit-tested only.
 3. **Optional, after 0.2.x:** add `NotificationResponse::isReversal()` so callers
