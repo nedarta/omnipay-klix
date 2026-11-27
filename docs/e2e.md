@@ -95,6 +95,11 @@ signed `callback-purchase-created.*` example. They contain placeholder ids,
 merchant data, IPs and cardholder data; the signature fixtures are byte-exact and
 protected from line-ending conversion by `.gitattributes`.
 
+Klix's signed SDK example (`callback-purchase-created.*`) is the committed
+real-signature regression test. The paid/refunded shapes use generated signatures:
+their captured bodies could not be committed because they embed the API caller's
+IP inside the signed bytes.
+
 ## Not covered yet
 
 - `pending_execute` purchases (slow bank/PIS payments), which need a bank sandbox.
