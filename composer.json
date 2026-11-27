@@ -1,0 +1,37 @@
+{
+    "name": "nedarta/omnipay-klix",
+    "description": "Klix payment gateway for Omnipay: redirect checkout, status lookup, refunds and signed webhooks.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["omnipay", "klix", "payment", "gateway", "checkout"],
+    "require": {
+        "php": ">=8.0",
+        "omnipay/common": "^3.5",
+        "klix/klix-sdk-php": "^4.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.0",
+        "phpstan/phpstan": "^2.2",
+        "phpunit/phpunit": "^9.6 || ^10.5 || ^11.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Omnipay\\Klix\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Omnipay\\Klix\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "analyse": "phpstan analyse",
+        "style": "php-cs-fixer fix --dry-run --diff"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
