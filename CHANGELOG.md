@@ -2,7 +2,7 @@
 
 All notable changes to `nedarta/omnipay-klix` are documented here.
 
-## Unreleased
+## 0.1.1 - 2026-11-27
 
 ### Changed
 
