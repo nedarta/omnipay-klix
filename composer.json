@@ -31,7 +31,10 @@
         "style": "php-cs-fixer fix --dry-run --diff"
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": false
+        }
     },
     "minimum-stability": "stable",
     "prefer-stable": true
