@@ -29,6 +29,7 @@ final class FetchTransactionRequestTest extends TestCase
         self::assertSame(100, $response->getAmountInteger());
         self::assertSame('EUR', $response->getCurrency());
         self::assertSame('0f8fad5b-d9cb-469f-a165-70867728950e', $response->getTransactionReference());
+        self::assertSame('ORDER-1001', $response->getTransactionId());
         self::assertSame([['getPurchase', ['0f8fad5b-d9cb-469f-a165-70867728950e']]], $this->calls($client));
     }
 

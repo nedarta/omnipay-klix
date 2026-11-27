@@ -123,7 +123,9 @@ if ($response->isSuccessful()) {
 ```
 
 `fetchTransaction()` performs the same lookup and returns the raw status through
-`getStatus()`, `getAmountInteger()` and `getCurrency()`.
+`getStatus()`, `getAmountInteger()` and `getCurrency()`. Both responses also expose
+`getTransactionId()`, the merchant reference Klix echoes back, so the order can be
+cross-checked after the return.
 
 ### Status mapping
 

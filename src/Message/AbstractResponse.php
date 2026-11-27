@@ -49,6 +49,17 @@ abstract class AbstractResponse extends CommonAbstractResponse
         return is_string($id) && $id !== '' ? $id : null;
     }
 
+    /**
+     * The merchant order id sent as `transactionId`, which Klix echoes back as
+     * `reference`. Useful to cross-check the returned purchase against the order.
+     */
+    public function getTransactionId(): ?string
+    {
+        $reference = $this->payload()['reference'] ?? null;
+
+        return is_string($reference) && $reference !== '' ? $reference : null;
+    }
+
     public function getCode(): ?string
     {
         return $this->getStatus();
