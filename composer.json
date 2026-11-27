@@ -6,6 +6,7 @@
     "keywords": ["omnipay", "klix", "payment", "gateway", "checkout"],
     "require": {
         "php": ">=8.0",
+        "ext-openssl": "*",
         "omnipay/common": "^3.5",
         "klix/klix-sdk-php": "^4.0"
     },

@@ -27,6 +27,9 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 
 ### Changed
 
+- Declared `ext-openssl` explicitly; notification signature verification calls
+  `openssl_verify()`. `ext-json` is not declared because JSON is always bundled with
+  PHP 8.0+.
 - `composer.lock` is no longer committed and is ignored. CI resolves dependencies per
   PHP version and adds a PHP 8.0 `--prefer-lowest --prefer-stable` job, so the PHP 8.0
   claim is actually exercised instead of being blocked by a lock generated on PHP 8.4.
