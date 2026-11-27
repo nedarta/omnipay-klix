@@ -28,8 +28,14 @@ jobs:
           extensions: openssl, curl, json
           coverage: none
 
+      - name: Validate composer.json
+        run: composer validate --strict
+
       - name: Install dependencies
-        run: composer install --prefer-dist --no-interaction --no-progress
+        # The committed lock file pins dev tools (PHPUnit 11, moneyphp/money
+        # 4.10) that require PHP 8.2+, so the 8.0/8.1 jobs must resolve their
+        # own compatible versions instead of using `composer install`.
+        run: composer update --prefer-dist --no-interaction --no-progress
 
       - name: Unit tests
         run: vendor/bin/phpunit --testsuite Klix

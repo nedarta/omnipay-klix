@@ -2,8 +2,7 @@
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          bootstrap="vendor/autoload.php"
          colors="true"
-         failOnWarning="true"
-         failOnDeprecation="true">
+         failOnWarning="true">
     <testsuites>
         <testsuite name="Klix">
             <directory>tests</directory>
@@ -18,9 +17,4 @@
             <group>e2e</group>
         </exclude>
     </groups>
-    <source>
-        <include>
-            <directory>src</directory>
-        </include>
-    </source>
 </phpunit>
