@@ -242,7 +242,10 @@ negative values are rejected. Conversion precision still comes from the currency
 **Why.** Accumulating `float` prices and quantities risks drifting totals and depends on
 binary rounding. Integer arithmetic makes the comparison with `amount` exact and the
 rounding rule explicit. Klix computes `purchase.total` from the products it receives, so a
-mismatch would silently charge a different amount than the application expects.
+mismatch would silently charge a different amount than the application expects. Whole
+quantities are multiplied in integers; only the sub-unit fraction uses a double (exact
+below 2^53), because scaling everything by 1,000,000 overflowed ordinary prices on 32-bit
+PHP builds.
 
 **Limit of the evidence.** Klix's own rounding for fractional quantities was not observed:
 the sandbox fixtures used integer quantities. Half-up per line is the gateway's

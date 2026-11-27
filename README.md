@@ -135,13 +135,14 @@ Klix stores every amount as an integer in the smallest indivisible currency unit
 Omnipay's `getAmountInteger()`, so the total is never re-converted.
 
 Item prices are Omnipay major-unit decimals, converted with exact decimal parsing
-(no floats): digits beyond the currency's precision are rounded half-up, and each
-line (`price x quantity`) is rounded half-up to a whole minor unit before being
-summed. Fractional quantities are supported; quantities must be greater than zero
-and decimal (scientific notation is rejected). The resulting item total must equal
-`amount`, otherwise `InvalidRequestException` is thrown. Half-up per line is the
-gateway's rule; Klix computes `purchase.total` server-side, and fractional-quantity
-rounding has not been observed against the sandbox.
+(no floats for the conversion). A line's whole quantity is multiplied in integers;
+the sub-unit fraction is rounded half-up with double precision, which is exact for
+integers below 2^53 and keeps ordinary amounts working on 32-bit PHP builds. Lines
+are then summed as integers. Fractional quantities are supported; quantities must be
+greater than zero and decimal (scientific notation is rejected). The resulting item
+total must equal `amount`, otherwise `InvalidRequestException` is thrown. Half-up per
+line is the gateway's rule; Klix computes `purchase.total` server-side, and
+fractional-quantity rounding has not been observed against the sandbox.
 
 ## Complete the purchase
 

@@ -127,17 +127,35 @@ abstract class AbstractRequest extends CommonAbstractRequest
      * Multiply an integer minor-unit price by a scaled quantity and round the
      * result half-up to a whole minor unit.
      *
+     * Whole units use integer arithmetic. The sub-unit fraction is rounded with
+     * a double, which is exact for integers below 2^53 and keeps ordinary
+     * prices working on 32-bit PHP builds (where scaling everything by
+     * {@see QUANTITY_SCALE} would overflow).
+     *
      * @throws InvalidRequestException When the multiplication would overflow.
      */
     protected function lineTotal(int $unitPrice, int $scaledQuantity): int
     {
-        $half = intdiv(self::QUANTITY_SCALE, 2);
+        $whole = intdiv($scaledQuantity, self::QUANTITY_SCALE);
+        $remainder = $scaledQuantity % self::QUANTITY_SCALE;
 
-        if ($scaledQuantity > 0 && $unitPrice > intdiv(PHP_INT_MAX - $half, $scaledQuantity)) {
+        if ($whole > 0 && $unitPrice > intdiv(PHP_INT_MAX, $whole)) {
             throw new InvalidRequestException('The item price and quantity are too large');
         }
 
-        return intdiv($unitPrice * $scaledQuantity + $half, self::QUANTITY_SCALE);
+        $total = $unitPrice * $whole;
+
+        if ($remainder === 0) {
+            return $total;
+        }
+
+        $fraction = (int) round($unitPrice * ($remainder / self::QUANTITY_SCALE));
+
+        if ($fraction > PHP_INT_MAX - $total) {
+            throw new InvalidRequestException('The item price and quantity are too large');
+        }
+
+        return $total + $fraction;
     }
 
     /**

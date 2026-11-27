@@ -14,6 +14,9 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 - `php-http/discovery` is explicitly disabled under `config.allow-plugins`, so
   `composer update`/`install` work non-interactively in Docker and CI instead of
   aborting on Composer's plugin prompt.
+- Line totals no longer overflow on 32-bit PHP: whole quantities are multiplied in
+  integers and only the sub-unit fraction uses double precision, so ordinary prices
+  (e.g. 12.34 EUR) no longer throw "too large".
 
 ## 0.2.0 - 2026-11-27
 
