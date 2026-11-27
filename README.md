@@ -214,50 +214,6 @@ It creates a purchase and fetches it back from the sandbox, and is skipped
 without those environment variables. It never touches the live API. The full
 browser flow that produced the fixtures is documented in [docs/e2e.md](docs/e2e.md).
 
-## Yii2 example
-
-```php
-class KlixController extends \yii\web\Controller
-{
-    public $enableCsrfValidation = false;
-
-    public function actionPay($orderId)
-    {
-        $order = Order::findOne($orderId);
-
-        return $this->asJson(\Yii::$app->omnipay->purchase([
-            'amount'        => $order->amount,
-            'currency'      => 'EUR',
-            'description'   => 'Order #' . $order->id,
-            'transactionId' => (string) $order->id,
-            'clientEmail'   => $order->email,
-            'returnUrl'     => Url::to(['klix/return'], true),
-            'notifyUrl'     => Url::to(['klix/notify'], true),
-        ])->send()->getRedirectUrl());
-    }
-
-    public function actionReturn()
-    {
-        $notification = \Yii::$app->omnipay->completePurchase([
-            'transactionReference' => \Yii::$app->request->get('klix_id'),
-        ])->send();
-
-        return $this->render('result', ['paid' => $notification->isSuccessful()]);
-    }
-
-    public function actionNotify()
-    {
-        $notification = \Yii::$app->omnipay->acceptNotification();
-
-        if ($notification->getTransactionStatus() === $notification::STATUS_COMPLETED) {
-            // mark the order as paid, idempotently
-        }
-
-        return 'OK';
-    }
-}
-```
-
 ## Limitations
 
 - `testMode` does not switch URLs (Klix uses one host).
