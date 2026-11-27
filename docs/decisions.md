@@ -180,8 +180,10 @@ accessor costs nothing and keeps the three standard answers honest.
 - Dev: PHPUnit `^9.6 || ^10.5 || ^11.0` (composer resolves per PHP version), PHPStan
   `^2.2`, PHP-CS-Fixer `^3`.
 - CI matrix: PHP 8.0, 8.1, 8.2, 8.3, 8.4. On 8.0 composer resolves PHPUnit 9.6.
-- `composer.lock` is committed (library, but reproducible CI matters more here); `vendor/`
-  is ignored.
+- `composer.lock` is committed for local development; `vendor/` is ignored. CI runs
+  `composer update` per matrix instead of `composer install`, because the lock pins
+  PHPUnit 11 and `moneyphp/money` 4.10, which require PHP 8.2+, while the package
+  supports 8.0. The 8.0 job resolves PHPUnit 9.6; the suite passes on both 9.6 and 11.
 
 ## D-09 Repository
 
@@ -190,16 +192,67 @@ directory inside the parent `PhpstormProjects` repo. One feature per commit.
 `tests/Mock/` fixtures are committed; no credentials are ever committed, including the
 publicly documented Klix test secrets (README links to them instead).
 
-## D-10 Refund response: two shapes, one response class
+## D-10 Refund response: acceptance is not settlement
 
-**Decision.** `RefundResponse::isSuccessful()` accepts a refund `Payment` whose `status` is
-`success` / `succeeded` / `paid` (or absent) when `payment.payment_type === 'refund'`, and a
-Purchase in `pending_refund`. `isPending()` is true for `pending_refund` and `pending`.
+**Decision.** `RefundResponse` separates the two questions:
 
-**Why.** The sandbox returns a Payment whose `status` is `"success"`, a field that is absent
-from the OpenAPI Payment schema (observed, not documented). Keying success off `id` alone
-would also accept unexpected error payloads, and keying it off the purchase statuses would
-reject every successful refund.
+- `isSuccessful()` — Klix accepted the refund request. True for a refund Payment with
+  `success` / `succeeded` / `paid` / `pending` / no status, and for a Purchase in
+  `pending_refund` or `refunded`.
+- `isPending()` — not finished: `pending_refund` or `pending`.
+- `isSettled()` — the money moved: `success` / `succeeded` / `paid` on a Payment, or a
+  Purchase in `refunded`. A Payment without a status is accepted but not settled.
+
+**Why.** Omnipay's `isSuccessful()` convention answers "did the gateway accept the
+operation", not "did settlement finish". Klix's truthful answer for a queued refund is
+`pending_refund`, and collapsing that into failure would make callers retry a refund that
+is already in flight. Adding `isSettled()` keeps the standard accessor honest while giving
+ledger code an unambiguous signal. `pending` previously counted as unsuccessful; treating
+it as accepted-but-pending makes it consistent with `pending_refund`.
+
+**Backward compatibility.** `isSuccessful()` remains true for every shape it accepted
+before (`success`, `succeeded`, `paid`, no status, `pending_refund`); the only change is
+that `pending` and `refunded` are now also accepted, and `isSettled()` is new.
+
+## D-12 Exception security: no request, no trace arguments
+
+**Decision.** Transport failures are converted to `KlixApiException` without retaining the
+Guzzle exception. `getPrevious()` is a plain `RuntimeException` carrying only the transport
+class and message. The Authorization header is installed as a Guzzle client default rather
+than per-request options, and exceptions are built with `zend.exception_ignore_args`
+temporarily enabled, so request payloads cannot leak through `getTrace()`.
+
+**Why.** A `GuzzleHttp\Exception\RequestException` keeps the PSR-7 request, and
+`getRequest()->getHeaderLine('Authorization')` exposes the API key. Serializing the
+exception exposed it too (confirmed before the fix). Exception traces also include method
+arguments by default, which would carry customer payloads. The sanitized previous exception
+keeps the diagnostic value (class and transport message), while status, Klix code and field
+errors stay on `KlixApiException`.
+
+## D-13 Monetary arithmetic: decimal strings, integer minor units
+
+**Decision.** Item prices are parsed as decimal strings into integer minor units;
+quantities are parsed into integers scaled by 1,000,000. Each line is
+`round(price x quantity)` half-up, lines are summed as integers, and the total must equal
+`amount`. Quantities must be positive decimal numbers; scientific notation, zero and
+negative values are rejected. Conversion precision still comes from the currency
+(`getCurrencyDecimalPlaces()`), so JPY=0, EUR=2, KWD=3.
+
+**Why.** Accumulating `float` prices and quantities risks drifting totals and depends on
+binary rounding. Integer arithmetic makes the comparison with `amount` exact and the
+rounding rule explicit. Klix computes `purchase.total` from the products it receives, so a
+mismatch would silently charge a different amount than the application expects.
+
+## D-14 Capabilities: release has no Omnipay flag
+
+**Decision.** `purchase`, `completePurchase`, `fetchTransaction`, `refund`, `capture`,
+`void` and `acceptNotification` are advertised through their `supports*()` methods.
+`release()` is implemented but not advertised, because Omnipay's `AbstractGateway` has no
+`supportsRelease()` method.
+
+**Why.** Adding a `supportsRelease()` method would invent an API that Omnipay itself does
+not define, and no caller could rely on it through the common interface. The operation is
+still documented and tested.
 
 ## Open items
 
@@ -211,6 +264,7 @@ reject every successful refund.
   reproduced (needs a slow bank/PIS sandbox), so this path is unit-tested only.
 - Card payments, holds, partial captures, releases, refunds and a partially refunded purchase
   have real fixtures. A real webhook delivery is still missing and needs a public callback
-  URL; the signature verification is covered by Klix's signed example instead.
+  URL; the signature and payload contract is covered by tests with real RSA signatures and
+  Klix's signed example.
 - `Gateway::setKlixClient()` was added beyond the original sketch so the transport can be
   injected in tests and by applications with their own HTTP stack.

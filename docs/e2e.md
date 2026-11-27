@@ -36,6 +36,32 @@ The same page works for the authorization flow: create the purchase with
 `'skipCapture' => true`, pay, and the purchase lands in `hold`. Then call
 `capture()` (optionally with an amount) or `release()`.
 
+## Webhook verification (manual procedure)
+
+Automated tests generate real RSA-SHA256 signatures with a throwaway key
+(`tests/SignatureFactory.php` + `tests/Mock/openssl.cnf`) and cover the documented
+contract: `purchase.paid`, `payment.refunded`, invalid/missing signature, empty
+body, duplicate deliveries, unknown events, missing `related_to`, and deliveries
+before the customer returns. That proves the verification code, not Klix's
+delivery path.
+
+A live delivery has **not** been captured. To do it:
+
+1. Expose a local endpoint with a tunnel (`cloudflared tunnel --url http://localhost:8080`,
+   ngrok, or a staging host).
+2. Create a purchase with `notifyUrl` set to the public endpoint and pay it with a
+   test card. For webhooks, register the same URL in the merchant portal and
+   subscribe to `purchase.paid`.
+3. Store the raw body, the `X-Signature` header and all headers. Do not re-encode
+   the body before verifying.
+4. Run `$gateway->acceptNotification()` with the matching key:
+   `GET /api/v1/public_key/` for `success_callback`, the webhook's own
+   `publicKey` for webhook deliveries.
+5. Sanitize the captured payload and add it plus the signature and public key to
+   `tests/Mock/`; add a regression test.
+
+Until that run is done, treat live delivery as unverified.
+
 ## What was verified on 2026-11-27
 
 | Scenario | Result |
@@ -52,14 +78,12 @@ The same page works for the authorization flow: create the purchase with
 
 The sanitized responses from these runs live in `tests/Mock/`:
 `purchase-paid.json`, `purchase-hold.json`, `purchase-captured.json`,
-`purchase-released.json`, `purchase-refunded.json`, `refund-payment.json`.
-They contain placeholder ids, merchant data, IPs and cardholder data; the
-signature fixtures are byte-exact and protected from line-ending conversion by
-`.gitattributes`.
+`purchase-released.json`, `purchase-refunded.json`, `refund-payment.json`, and the
+signed `callback-purchase-created.*` example. They contain placeholder ids,
+merchant data, IPs and cardholder data; the signature fixtures are byte-exact and
+protected from line-ending conversion by `.gitattributes`.
 
 ## Not covered yet
 
-- A real webhook/`success_callback` delivery: Klix must reach a public URL, so this
-  needs a tunnel (ngrok, Cloudflare Tunnel, or a deployed staging host). The
-  signature path is covered by Klix's own signed example in `tests/Mock/`.
+- A real webhook/`success_callback` delivery (procedure above).
 - `pending_execute` purchases (slow bank/PIS payments), which need a bank sandbox.

@@ -10,7 +10,7 @@ for continuing the work.
 | Phase | State |
 |---|---|
 | 1. Research | done — `docs/klix-notes.md` |
-| 2. Design decisions | done — `docs/decisions.md` (D-01 … D-11) |
+| 2. Design decisions | done — `docs/decisions.md` (D-01 … D-14) |
 | 3. Scaffold | done |
 | 4. Implementation | done |
 | 5. Testing | done for unit + sandbox; live webhook delivery outstanding |
@@ -51,9 +51,16 @@ These replace the initial guesses in the old brief:
   `success_callback` uses `GET /public_key/`; webhooks use their own `publicKey`.
 - Refunds return a Payment whose `status` is `success` (undocumented). A partial
   refund still moves the purchase to `refunded`. `client_name` is optional.
+  `isSuccessful()` means accepted; `isSettled()` means the money moved.
 - There is no lookup by `reference`; persist the purchase id and use it on return.
+- Item prices are major-unit decimals converted to integer minor units; totals are
+  exact decimal arithmetic with half-up per line, and must equal `amount`.
 - The SDK's models are lossy (`issued` is `int`, refund is typed as Purchase,
   newer fields absent). The gateway bypasses them and speaks arrays.
+- Transport failures are sanitized: no Guzzle request, no Authorization header and
+  no trace arguments are retained.
+- A live webhook delivery has still not been observed; the contract is covered by
+  tests with real RSA signatures and Klix's signed example.
 
 Full detail, including SDK defects D1–D10 and doc/SDK/observed discrepancies,
 is in `docs/klix-notes.md`.
@@ -73,6 +80,9 @@ is in `docs/klix-notes.md`.
 | D-09 | Standalone repo; fixtures committed; no credentials committed |
 | D-10 | Refund accepts Payment (`status: success`) and `pending_refund` Purchase shapes |
 | D-11 | `error` is `isFailed()`, not `isCancelled()`; `released`/`refunded`/`chargeback` map to none |
+| D-12 | Errors sanitize transport exceptions; no Guzzle request, no trace arguments |
+| D-13 | Item totals use exact decimal/integer arithmetic; quantities must be positive decimals |
+| D-14 | `release()` has no `supports*` flag because Omnipay defines none |
 
 ## Tooling (MCP)
 
@@ -114,7 +124,9 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
    Packagist webhook; the `v0.1.0` tag already exists.
 3. **CI blocked externally.** GitHub Actions jobs fail to start with "account is
    locked due to a billing issue"; resolve in GitHub billing, then rerun the run
-   for `main`. The workflow itself is committed and untested on CI.
+   for `main`. The workflow now validates `composer.json`, resolves dependencies
+   per PHP version (the lock pins 8.2+ dev tools), and is locally verified on
+   PHPUnit 9.6 and 11.
 4. **Optional:** `pending_execute` coverage needs a slow bank/PIS sandbox; the
    `pendingRedirect` wiring is unit-tested only.
 

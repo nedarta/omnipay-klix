@@ -86,9 +86,15 @@ redirect URLs are fixed at creation, and Klix has no lookup by `reference`.
 ### Amounts
 
 Klix stores every amount as an integer in the smallest indivisible currency unit
-(cents for EUR). `amount` is passed through Omnipay's `getAmountInteger()`, so no
-conversion happens for the total. Item prices are the exception: Omnipay keeps
-them in major units, so they are multiplied by `10^decimals` and rounded.
+(cents for EUR, none for JPY, thousandths for KWD). `amount` is passed through
+Omnipay's `getAmountInteger()`, so the total is never re-converted.
+
+Item prices are Omnipay major-unit decimals, converted with exact decimal parsing
+(no floats): digits beyond the currency's precision are rounded half-up, and each
+line (`price x quantity`) is rounded half-up to a whole minor unit before being
+summed. Fractional quantities are supported; quantities must be greater than zero
+and decimal (scientific notation is rejected). The resulting item total must equal
+`amount`, otherwise `InvalidRequestException` is thrown.
 
 ## Complete the purchase
 
@@ -157,6 +163,12 @@ over 36 hours and may deliver duplicates, so handling must be idempotent. The
 payload is a snapshot: re-fetch the purchase with `fetchTransaction()` before
 fulfilling an order.
 
+The signature and payload shapes (`purchase.paid`, `payment.refunded`, duplicate
+deliveries, unknown events, missing `related_to`) are covered by tests using real
+RSA signatures. A live delivery from Klix has not been captured yet because it
+needs a public callback URL; see [docs/e2e.md](docs/e2e.md) for the manual
+procedure and current status.
+
 ## Refund
 
 ```php
@@ -166,10 +178,18 @@ $response = $gateway->refund([
     'clientName'           => 'Janis Kalnins', // optional; Klix does not require it
 ])->send();
 
-$response->isSuccessful(); // accepted; the returned Payment reports status "success"
-$response->isPending();    // Klix returned pending_refund; wait for payment.refunded
+$response->isSuccessful(); // the refund request was accepted
+$response->isPending();    // accepted, but Klix has not finished (pending_refund)
+$response->isSettled();    // the refund finished: success / succeeded / paid
 $response->getRefundId();
 ```
+
+Acceptance and settlement are different questions. Klix returns a Payment with
+`status: "success"` when the refund completed, `status: "pending"` (or a Purchase
+in `pending_refund`) while the acquirer is still working, and an error otherwise.
+`isSuccessful()` answers "was the request accepted"; use `isSettled()` when money
+must actually have moved (for example before marking a refund as done in your
+ledger). A Payment without a status is accepted but not considered settled.
 
 Klix only refunds paid purchases; check `refund_availability` / `refundable_amount`
 on the fetched purchase when in doubt. Even a partial refund moves the purchase to
@@ -191,6 +211,10 @@ $gateway->void(['transactionReference' => $id])->send();
 `void()` maps to Klix `cancel/`. It is not the same as `release()`: cancelling
 prevents a payment, releasing frees an authorization hold.
 
+Omnipay has no `supportsRelease()` capability method (unlike `supportsCapture()` and
+`supportsVoid()`), so `release()` is available without a `supports*` flag. Every
+other operation is advertised through the matching `supports*()` method.
+
 ## Errors
 
 Invalid caller input (missing `amount`, `returnUrl`, `clientEmail`, …) throws
@@ -206,7 +230,11 @@ $response->getStatusCode();  // HTTP status
 $response->getFieldErrors(); // ['purchase.products' => [['message' => …, 'code' => …]]]
 ```
 
-The API key is never included in error messages or exceptions.
+The API key is never included in error messages or exceptions. Transport
+failures keep the HTTP status, Klix code and messages, but the Guzzle exception
+is not retained: its request would expose the `Authorization` header through
+`getPrevious()`. Exceptions are also built with trace arguments suppressed, so
+request payloads (customer email, names) do not leak through `getTrace()`.
 
 ## Testing against Klix
 
@@ -232,6 +260,8 @@ browser flow that produced the fixtures is documented in [docs/e2e.md](docs/e2e.
 - The customer email is required by Klix; provide `clientEmail` or a `card` with an email.
 - `pending_execute` is not reproducible on the published test brands, so `pendingRedirect`
   handling is unit-tested only.
+- No live webhook delivery has been captured yet; signature verification and payload
+  shapes are tested against the documented contract.
 - Billing templates, subscriptions and payouts are out of scope.
 - The `reference` field cannot be used to look a purchase up; always persist the id.
 

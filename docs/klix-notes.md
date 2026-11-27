@@ -278,6 +278,17 @@ So the SDK example is a genuine signed payload (event `purchase.created`), and i
 
 `payment.refunded` delivers a **Payment**, not a Purchase — it has `related_to: {type: "purchase", id: ...}`.
 
+### 3.4 Verification status (2026-11-27)
+
+- The signing scheme is verified against Klix's own signed example, including tampering.
+- `purchase.paid` and `payment.refunded` payload shapes are covered by tests that
+  generate real RSA signatures, using the documented payload contract and the
+  observed Purchase/Payment fixtures. No payload structure was invented.
+- **No live delivery has been received.** That needs a public callback URL; the
+  procedure is documented in `docs/e2e.md` and the gap is tracked in issue #1.
+- The delivery body must be verified byte-for-byte; Klix retries for up to 36 hours
+  and can deliver duplicates.
+
 ## 4. Refunds
 
 - `POST /api/v1/purchases/{id}/refund/`, body `{"amount": <minor units>, "client_name": "<max 70 chars>"}`.
@@ -289,6 +300,8 @@ So the SDK example is a genuine signed payload (event `purchase.created`), and i
   **Purchase** with `status = pending_refund`, and the final `payment.refunded` webhook follows.
 - The Payment returned on success carries an **undocumented `status: "success"`** field (it is
   not in the OpenAPI Payment schema). `is_outgoing` is `true` and `payment_type` is `refund`.
+  The package treats `success`/`succeeded`/`paid` as settled, `pending`/`pending_refund` as
+  accepted-but-not-settled, and everything else as unsuccessful.
 - A partial refund still moves the purchase itself to `status = refunded` while
   `refundable_amount` keeps the remainder. The purchase is therefore no longer `paid` for
   status-mapping purposes.

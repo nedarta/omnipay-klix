@@ -2,6 +2,36 @@
 
 All notable changes to `nedarta/omnipay-klix` are documented here.
 
+## Unreleased
+
+### Added
+
+- `RefundResponse::isSettled()` distinguishes a completed refund from an accepted
+  one (`isSuccessful()` / `isPending()`).
+- Reusable client contract test suite for `KlixClientInterface` implementations.
+- Webhook contract tests with generated RSA signatures: paid/refunded payloads,
+  duplicates, unknown events, missing `related_to`, invalid/missing signatures and
+  malformed bodies.
+- Tests for EUR/JPY/three-decimal currencies, fractional quantities, rounding
+  boundaries and invalid amounts.
+
+### Fixed
+
+- Exceptions no longer retain the Guzzle request, so `getPrevious()` cannot expose
+  the `Authorization` header. Traces are built with arguments suppressed so request
+  payloads cannot leak either. Status, Klix code and field errors are preserved.
+- Item totals are computed with exact decimal/integer arithmetic (half-up per line)
+  instead of floats; zero, negative and non-numeric quantities are rejected.
+- `pending` refunds are now treated as accepted-but-pending, consistently with
+  `pending_refund`.
+
+### Changed
+
+- CI resolves dependencies per PHP version (`composer update`) because the committed
+  lock pins dev tools that require PHP 8.2+, while the package supports 8.0.
+- `phpunit.xml.dist` no longer uses PHPUnit 10-only configuration, so the suite runs
+  on PHPUnit 9.6 (PHP 8.0) and 11 alike.
+
 ## 0.1.1 - 2026-11-27
 
 ### Changed
