@@ -150,6 +150,12 @@ class Gateway extends AbstractGateway
     }
 
     /**
+     * Releases funds held by `skipCapture`.
+     *
+     * Omnipay's GatewayInterface/AbstractGateway has no `supportsRelease()`
+     * capability method (unlike purchase, refund, capture and void), so this
+     * operation is available but not advertised through a supports*() flag.
+     *
      * @param array<string, mixed> $parameters
      */
     public function release(array $parameters = []): RequestInterface

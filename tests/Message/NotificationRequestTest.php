@@ -7,6 +7,7 @@ use Omnipay\Common\Exception\InvalidResponseException;
 use Omnipay\Common\Message\NotificationInterface;
 use Omnipay\Klix\Gateway;
 use Omnipay\Klix\Message\NotificationResponse;
+use Omnipay\Klix\Tests\SignatureFactory;
 use Omnipay\Klix\Tests\TestCase;
 use Symfony\Component\HttpFoundation\Request as HttpRequest;
 
@@ -19,15 +20,6 @@ final class NotificationRequestTest extends TestCase
         self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus());
         self::assertSame('purchase.created', $notification->getEventType());
         self::assertFalse($notification->isSuccessful());
-    }
-
-    public function testAPublicKeyWithLiteralBackslashNIsAccepted(): void
-    {
-        $key = str_replace("\n", '\\n', $this->fixtureRaw('callback-public-key.pem'));
-
-        $notification = $this->gateway($this->signedExample(), $key)->acceptNotification();
-
-        self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus());
     }
 
     public function testSendReturnsTheNotification(): void
@@ -49,15 +41,7 @@ final class NotificationRequestTest extends TestCase
 
     public function testAMissingSignatureIsRejected(): void
     {
-        $request = new HttpRequest(
-            [],
-            [],
-            [],
-            [],
-            [],
-            ['CONTENT_TYPE' => 'application/json'],
-            $this->fixtureRaw('callback-purchase-created.json')
-        );
+        $request = $this->request($this->fixtureRaw('callback-purchase-created.json'));
 
         $this->expectException(InvalidRequestException::class);
         $this->expectExceptionMessage('X-Signature');
@@ -77,12 +61,116 @@ final class NotificationRequestTest extends TestCase
 
     public function testAnEmptyBodyIsRejected(): void
     {
-        $request = new HttpRequest([], [], [], [], [], ['CONTENT_TYPE' => 'application/json'], '');
+        $request = $this->request('');
 
         $this->expectException(InvalidRequestException::class);
         $this->expectExceptionMessage('body');
 
         $this->gateway($request)->acceptNotification()->getTransactionStatus();
+    }
+
+    public function testAPublicKeyWithLiteralBackslashNIsAccepted(): void
+    {
+        $key = str_replace("\n", '\\n', $this->fixtureRaw('callback-public-key.pem'));
+
+        $notification = $this->gateway($this->signedExample(), $key)->acceptNotification();
+
+        self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus());
+    }
+
+    public function testASignedPaidWebhookIsCompleted(): void
+    {
+        $payload = $this->fixture('purchase-paid.json');
+        $payload['event_type'] = 'purchase.paid';
+
+        $notification = $this->signedGateway($payload)->acceptNotification();
+
+        self::assertSame(NotificationInterface::STATUS_COMPLETED, $notification->getTransactionStatus());
+        self::assertTrue($notification->isSuccessful());
+        self::assertSame('purchase.paid', $notification->getEventType());
+        self::assertSame('0f8fad5b-d9cb-469f-a165-70867728950e', $notification->getTransactionReference());
+    }
+
+    public function testASignedRefundWebhookUsesThePurchaseReference(): void
+    {
+        $payload = $this->fixture('refund-payment.json');
+        $payload['event_type'] = 'payment.refunded';
+
+        $notification = $this->signedGateway($payload)->acceptNotification();
+
+        self::assertSame(NotificationInterface::STATUS_COMPLETED, $notification->getTransactionStatus());
+        self::assertSame('payment.refunded', $notification->getEventType());
+        self::assertSame('0f8fad5b-d9cb-469f-a165-70867728950e', $notification->getTransactionReference());
+    }
+
+    public function testARefundWebhookWithoutRelatedToFallsBackToThePaymentId(): void
+    {
+        $payload = $this->fixture('refund-payment.json');
+        $payload['event_type'] = 'payment.refunded';
+        unset($payload['related_to']);
+
+        $notification = $this->signedGateway($payload)->acceptNotification();
+
+        self::assertSame(NotificationInterface::STATUS_COMPLETED, $notification->getTransactionStatus());
+        self::assertSame('99999999-8888-7777-6666-555555555555', $notification->getTransactionReference());
+    }
+
+    public function testDuplicateDeliveriesAreHandledIdentically(): void
+    {
+        $payload = $this->fixture('purchase-paid.json');
+        $payload['event_type'] = 'purchase.paid';
+        $signed = SignatureFactory::sign($payload);
+
+        $statuses = [];
+
+        for ($attempt = 0; $attempt < 2; $attempt++) {
+            $notification = $this->gateway(
+                $this->request($signed['body'], $signed['signature']),
+                $signed['publicKey']
+            )->acceptNotification();
+
+            $statuses[] = $notification->getTransactionStatus();
+        }
+
+        // Notifications are stateless: a retry is verified and mapped again.
+        self::assertSame([NotificationInterface::STATUS_COMPLETED, NotificationInterface::STATUS_COMPLETED], $statuses);
+    }
+
+    public function testAnUnknownEventTypeFallsBackToThePurchaseStatus(): void
+    {
+        $payload = $this->fixture('purchase-created.json');
+        $payload['event_type'] = 'payout.created';
+
+        $notification = $this->signedGateway($payload)->acceptNotification();
+
+        self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus());
+        self::assertSame('payout.created', $notification->getEventType());
+    }
+
+    public function testAPaidCallbackDoesNotDependOnTheCustomerReturning(): void
+    {
+        // Klix may deliver the callback while the customer is still on the
+        // checkout page; the handler only needs the body and the key.
+        $payload = $this->fixture('purchase-paid.json');
+        $payload['event_type'] = 'purchase.paid';
+
+        $notification = $this->signedGateway($payload)->acceptNotification();
+
+        self::assertSame(NotificationInterface::STATUS_COMPLETED, $notification->getTransactionStatus());
+        self::assertSame('0f8fad5b-d9cb-469f-a165-70867728950e', $notification->getTransactionReference());
+    }
+
+    public function testAValidlySignedNonJsonBodyIsRejected(): void
+    {
+        $signed = SignatureFactory::signRaw('{not json');
+
+        $this->expectException(InvalidResponseException::class);
+        $this->expectExceptionMessage('not valid JSON');
+
+        $this->gateway(
+            $this->request($signed['body'], $signed['signature']),
+            $signed['publicKey']
+        )->acceptNotification()->getTransactionStatus();
     }
 
     public function testAPaidPayloadIsCompleted(): void
@@ -118,19 +206,6 @@ final class NotificationRequestTest extends TestCase
         );
     }
 
-    public function testARefundPaymentUsesThePurchaseReference(): void
-    {
-        $response = $this->response([
-            'id' => 'refund-payment-id',
-            'event_type' => 'payment.refunded',
-            'related_to' => ['type' => 'purchase', 'id' => 'purchase-id'],
-            'payment' => ['amount' => 100, 'currency' => 'EUR', 'payment_type' => 'refund'],
-        ]);
-
-        self::assertSame('purchase-id', $response->getTransactionReference());
-        self::assertSame(NotificationInterface::STATUS_COMPLETED, $response->getTransactionStatus());
-    }
-
     /**
      * @param array<string, mixed> $payload
      */
@@ -139,18 +214,34 @@ final class NotificationRequestTest extends TestCase
         return new NotificationResponse($this->gateway($this->signedExample())->acceptNotification(), $payload);
     }
 
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function signedGateway(array $payload): Gateway
+    {
+        $signed = SignatureFactory::sign($payload);
+
+        return $this->gateway(
+            $this->request($signed['body'], $signed['signature']),
+            $signed['publicKey']
+        );
+    }
+
     private function signedExample(string $body = ''): HttpRequest
     {
-        $request = new HttpRequest(
-            [],
-            [],
-            [],
-            [],
-            [],
-            ['CONTENT_TYPE' => 'application/json'],
-            $body !== '' ? $body : $this->fixtureRaw('callback-purchase-created.json')
+        return $this->request(
+            $body !== '' ? $body : $this->fixtureRaw('callback-purchase-created.json'),
+            $this->fixtureRaw('callback-purchase-created.sig')
         );
-        $request->headers->set('X-Signature', $this->fixtureRaw('callback-purchase-created.sig'));
+    }
+
+    private function request(string $body, ?string $signature = null): HttpRequest
+    {
+        $request = new HttpRequest([], [], [], [], [], ['CONTENT_TYPE' => 'application/json'], $body);
+
+        if ($signature !== null) {
+            $request->headers->set('X-Signature', $signature);
+        }
 
         return $request;
     }

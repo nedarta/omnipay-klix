@@ -45,7 +45,20 @@ final class GatewayTest extends TestCase
         self::assertTrue($gateway->supportsVoid());
         self::assertTrue($gateway->supportsAcceptNotification());
         self::assertFalse($gateway->supportsAuthorize());
+        self::assertFalse($gateway->supportsCompleteAuthorize());
         self::assertFalse($gateway->supportsCreateCard());
+        self::assertFalse($gateway->supportsDeleteCard());
+        self::assertFalse($gateway->supportsUpdateCard());
+    }
+
+    public function testReleaseIsNotAdvertisedThroughASupportsMethod(): void
+    {
+        $gateway = new Gateway();
+
+        // Omnipay v3 has no supportsRelease() convention. Adding one would be a
+        // new method rather than an interface implementation.
+        self::assertFalse(method_exists($gateway, 'supportsRelease'));
+        self::assertTrue(method_exists($gateway, 'release'));
     }
 
     public function testItCreatesTheExpectedRequestClasses(): void
