@@ -228,6 +228,10 @@ over 36 hours and may deliver duplicates, so handling must be idempotent. The
 payload is a snapshot: re-fetch the purchase with `fetchTransaction()` before
 fulfilling an order.
 
+On Klix's shared public test brand, webhooks are brand-wide (observed, not
+documented): a handler can receive `purchase.*` events for purchases it did not
+create. Ignore unknown references and keep handling idempotent.
+
 The signature and payload shapes (`purchase.paid`, `payment.refunded`, duplicate
 deliveries, unknown events, missing `related_to`) are covered by tests using real
 RSA signatures. Real sandbox deliveries have also been verified: `purchase.paid`

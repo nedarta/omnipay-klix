@@ -2,6 +2,14 @@
 
 All notable changes to `nedarta/omnipay-klix` are documented here.
 
+## Unreleased
+
+### Documented
+
+- On Klix's shared public test brand, webhooks are brand-wide (observed, not
+  documented): a handler can receive events for purchases it did not create. Ignore
+  unknown references and keep notification handling idempotent.
+
 ## 0.2.1 - 2026-11-27
 
 ### Added
