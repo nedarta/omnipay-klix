@@ -2,6 +2,25 @@
 
 All notable changes to `nedarta/omnipay-klix` are documented here.
 
+## Unreleased
+
+### Changed
+
+- `returnUrl` is also sent as `pending_redirect`, with optional `pendingUrl` and
+  `pendingRedirectDelay`, so `pending_execute` purchases return to the merchant.
+- `failureUrl` now falls back to `cancelUrl` before `returnUrl`.
+- Itemised purchases are checked against `amount`; a mismatch throws
+  `InvalidRequestException` instead of charging a different total.
+- Klix `error` is reported by `isFailed()` instead of `isCancelled()`.
+- Literal `\n` sequences in the configured `publicKey` are normalized before
+  signature verification.
+
+### Documented
+
+- Persist the purchase id: Klix cannot look a purchase up by `reference`.
+- Re-fetch the purchase before fulfilling an order; callbacks are snapshots.
+- No `is_test` guard: the full-flow test brand returns `is_test: false`.
+
 ## 0.1.0 - 2026-11-27
 
 ### Added

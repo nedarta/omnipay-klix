@@ -65,8 +65,14 @@ With items, each Omnipay item price is major units, so it becomes
 `(int) round($price * 10 ** $this->getCurrencyDecimalPlaces())`. `quantity` is sent as a
 float, `discount` as `0`, `tax_percent` as `0` unless the caller supplies it.
 
+When items are supplied, the sum of `unit price x quantity` must equal `getAmountInteger()`.
+A mismatch throws `InvalidRequestException` instead of letting Klix charge a different total
+than the application thinks it is charging.
+
 **Why.** Klix and Omnipay both express amounts as the smallest indivisible unit for the
-currency. A conversion layer would only introduce rounding bugs.
+currency. A conversion layer would only introduce rounding bugs, and Klix computes
+`purchase.total` from the products it receives, so a mismatch would silently change the
+amount.
 
 ## D-04 Parameter mapping
 
@@ -77,10 +83,12 @@ currency. A conversion layer would only introduce rounding bugs.
 | `currency` | `purchase.currency` (default `EUR`) |
 | `description` | product name when no items are supplied |
 | `transactionId` | `reference` (max 128) |
-| `returnUrl` | `success_redirect` |
+| `returnUrl` | `success_redirect` **and** `pending_redirect` |
 | `cancelUrl` | `cancel_redirect` |
 | `notifyUrl` | `success_callback` |
-| `failureUrl` (extension) | `failure_redirect`, falls back to `returnUrl` |
+| `failureUrl` (extension) | `failure_redirect`, falling back to `cancelUrl`, then `returnUrl` |
+| `pendingUrl` (extension) | `pending_redirect`, defaults to `returnUrl` |
+| `pendingRedirectDelay` (extension) | `pending_redirect_delay`, 0–180 seconds |
 | `paymentMethod` | `payment_method_whitelist[]` (single value wrapped in an array) |
 | `items` | `purchase.products[]` |
 | `card->getEmail()` / `clientEmail` | `client.email` (required by Klix) |
@@ -88,10 +96,14 @@ currency. A conversion layer would only introduce rounding bugs.
 | `skipCapture` | `skip_capture` |
 | `clientIp` | not sent; Klix records the server IP |
 
-**Why.** Omnipay has no failure-URL concept; defaulting `failure_redirect` to `returnUrl`
-keeps the standard "return, then `completePurchase()` and inspect status" flow working,
-while `failureUrl` lets callers separate the pages. `cancel_redirect` is never sent as an
-empty string because the SDK serializes empty strings rather than dropping them.
+**Why.** `success_redirect` and `pending_redirect` both point at the return handler so the
+standard Omnipay flow works even when a payment settles asynchronously; without
+`pending_redirect`, Klix shows its own "awaiting status" screen and the customer may never
+reach `completePurchase()`. `cancelUrl` is a distinct Klix concept (the "return to seller"
+button) and must not be reused as `failure_redirect` when it can be avoided; a failed payment
+falls back to it only when the caller supplies neither `failureUrl` nor anything better.
+`cancel_redirect` is never sent as an empty string because the SDK's models do not drop
+empty strings.
 
 ## D-05 Package public API (v1)
 
@@ -112,9 +124,12 @@ Gateway factory methods:
 `supportsRefund()`, `supportsCapture()`, `supportsVoid()` and `supportsAcceptNotification()`
 return `true` accordingly; `supportsAuthorize()` and `supportsCreateCard()` stay `false`.
 
-**Why.** The user chose to include capture, void and release. `void()` and `release()` are
-distinct operations in Klix (`cancel` vs `release`), so they get distinct requests rather
-than overloading one.
+**Why.** The owner chose to include capture, void and release. A later review suggested
+deferring them to v0.2 because `skip_capture` adds the `hold` and `preauthorized` states; the
+counter-argument is that all three were already implemented, tested against real sandbox
+holds/captures/releases, and removing working, verified paths would be a regression. They stay
+in v1, and `void()` and `release()` remain distinct because Klix treats them as distinct
+operations.
 
 ## D-06 Signature verification: required `publicKey`
 
@@ -122,11 +137,14 @@ than overloading one.
 containing the PEM. Missing body, missing `X-Signature` or missing key →
 `InvalidRequestException`; a failed `openssl_verify` → `InvalidResponseException`.
 The raw body comes from `$this->httpRequest->getContent()` and is passed to
-`KlixApi::verify()` unchanged.
+`KlixApi::verify()` unchanged. That helper accepts only `openssl_verify(...) === 1`, so the
+`-1` error return is not mistaken for success. Literal `\n` sequences in the configured key
+(copied from JSON or a config file) are normalized to real newlines first.
 
 **Why.** Klix has two different key pairs (company callback key from `GET /public_key/`,
 per-webhook key from `Webhook.public_key`), so the package cannot guess which one applies.
-Making the key explicit avoids a network call per notification and documents the choice.
+Making the key explicit avoids a network call per notification and documents the choice. The
+normalization removes the most common integration failure without weakening verification.
 
 **Rejected.** Auto-fetching `GET /public_key/` (wrong key for webhooks, adds latency and a
 failure mode), and trusting the payload without verification (Klix explicitly disclaims
@@ -135,12 +153,25 @@ responsibility for losses in that case).
 ## D-07 `testMode` is a stored no-op
 
 **Decision.** `setTestMode()`/`getTestMode()` exist and round-trip, but never change the
-endpoint or the request. README states that test vs live is decided by the credentials and
-that sandbox purchases come back with `is_test: true`.
+endpoint or the request, and the package does **not** reject responses whose `is_test` is
+`false`. README states that test vs live is decided by the credentials.
 
 **Why.** Klix serves test and live from the same host; a flag cannot switch anything.
 Keeping the parameter means the package behaves like every other Omnipay gateway and can
-adopt a separate host later without an API change.
+adopt a separate host later without an API change. A guard based on `is_test` was considered
+and rejected: Klix's own full-flow test brand returns `is_test: false`, so the guard would
+block legitimate sandbox runs.
+
+## D-11 Status semantics: failed is not cancelled
+
+**Decision.** `isCancelled()` is true only for `cancelled` and `expired`. `error` maps to a
+new gateway-specific `isFailed()`, and `pending_*`, `hold`, `created`, `sent`, `viewed`,
+`preauthorized` and `overdue` are `isPending()`. `released`, `refunded` and `chargeback` are
+none of the three; callers read `getStatus()`.
+
+**Why.** Omnipay has no `isFailed()`, but mapping a decline to `isCancelled()` hides the
+distinction between "the customer walked away" and "the payment was refused". The extra
+accessor costs nothing and keeps the three standard answers honest.
 
 ## D-08 PHP and tooling
 
@@ -170,14 +201,16 @@ from the OpenAPI Payment schema (observed, not documented). Keying success off `
 would also accept unexpected error payloads, and keying it off the purchase statuses would
 reject every successful refund.
 
-## Open items carried into implementation
+## Open items
 
-- Refund `client_name` is **not** required: a partial refund without it succeeded on the
-  sandbox. The package still sends it when the caller supplies `clientName`.
-- `purchase.pending_redirect` is not exposed in v1. A purchase that ends in
-  `pending_execute` returns to `returnUrl`, and `completePurchase()` reports pending.
+- Refund `client_name` is **not** required: refunds with and without it both succeeded on the
+  sandbox. The package sends it only when the caller supplies `clientName`.
+- `pending_redirect` defaults to `returnUrl` (overridable with `pendingUrl`), so a
+  `pending_execute` purchase comes back to the return handler instead of Klix's waiting
+  screen. `pendingRedirectDelay` is exposed and validated to 0–180. The state itself was not
+  reproduced (needs a slow bank/PIS sandbox), so this path is unit-tested only.
 - Card payments, holds, partial captures, releases, refunds and a partially refunded purchase
-  now have real fixtures. A real webhook delivery is still missing and needs a public callback
+  have real fixtures. A real webhook delivery is still missing and needs a public callback
   URL; the signature verification is covered by Klix's signed example instead.
 - `Gateway::setKlixClient()` was added beyond the original sketch so the transport can be
   injected in tests and by applications with their own HTTP stack.

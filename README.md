@@ -49,7 +49,9 @@ $response = $gateway->purchase([
     'returnUrl'    => 'https://shop.test/klix/return',
     'cancelUrl'    => 'https://shop.test/cart',
     'notifyUrl'    => 'https://shop.test/klix/notify', // Klix success_callback
-    'failureUrl'   => 'https://shop.test/klix/failure', // optional, defaults to returnUrl
+    'failureUrl'   => 'https://shop.test/klix/failure', // optional; falls back to cancelUrl, then returnUrl
+    'pendingUrl'   => 'https://shop.test/klix/pending', // optional; defaults to returnUrl
+    // 'pendingRedirectDelay' => 5,        // 0-180 seconds on Klix's waiting screen
     'language'     => 'lv',               // en, et, lt, lv
     // 'paymentMethod' => 'klix',         // restricts the checkout to one method
     // 'skipCapture'   => true,           // authorize only (hold), then capture/release
@@ -74,9 +76,12 @@ and `price` is converted from major to minor units:
 ],
 ```
 
+The items total must equal `amount`; a mismatch throws `InvalidRequestException`
+rather than letting Klix charge a different total than your application expects.
+
 The Klix purchase id (used as `transactionReference`) is available via
-`$response->getTransactionReference()`. Persist it and use it on return: Klix
-does not add its own query parameters to your redirect URLs.
+`$response->getTransactionReference()`. Persist it and use it on return: the
+redirect URLs are fixed at creation, and Klix has no lookup by `reference`.
 
 ### Amounts
 
@@ -88,11 +93,12 @@ them in major units, so they are multiplied by `10^decimals` and rounded.
 ## Complete the purchase
 
 Klix redirects the customer back and (optionally) POSTs a signed callback.
-Confirm the status before fulfilling an order:
+Confirm the status before fulfilling an order, and re-fetch the purchase rather
+than trusting the callback snapshot for anything financial:
 
 ```php
 $response = $gateway->completePurchase([
-    'transactionReference' => $purchaseId,
+    'transactionReference' => $purchaseId, // the id you stored after purchase()
 ])->send();
 
 if ($response->isSuccessful()) {
@@ -100,9 +106,11 @@ if ($response->isSuccessful()) {
 } elseif ($response->isPending()) {
     // created, hold, pending_execute, … — wait for the notification or poll again
 } elseif ($response->isCancelled()) {
-    // error, cancelled or expired
+    // cancelled or expired
+} elseif ($response->isFailed()) {
+    // status === 'error' (declined); see getMessage() / getPaymentErrorCode()
 } else {
-    // refunded, released, chargeback, …
+    // refunded, released, chargeback, … — inspect getStatus()
 }
 ```
 
@@ -115,7 +123,8 @@ if ($response->isSuccessful()) {
 |---|---|
 | `paid` | `isSuccessful()` |
 | `created`, `sent`, `viewed`, `hold`, `preauthorized`, `overdue`, `pending_*` | `isPending()` |
-| `cancelled`, `expired`, `error` | `isCancelled()` |
+| `cancelled`, `expired` | `isCancelled()` |
+| `error` | `isFailed()` |
 | `released`, `refunded`, `chargeback` | none of the above |
 
 ## Webhooks and success callbacks
@@ -127,7 +136,8 @@ base64 signature in `X-Signature`.
 - Webhook payloads are signed with the per-webhook `publicKey` of that webhook.
 
 Pass the matching PEM as `publicKey`; the gateway rejects missing or invalid
-signatures with an exception.
+signatures with an exception. Literal `\n` sequences in a key copied from JSON
+or a config file are normalized before verification.
 
 ```php
 $notification = $gateway->acceptNotification(); // verifies immediately
@@ -143,7 +153,9 @@ $notification->getEventType();  // e.g. purchase.paid
 ```
 
 Answer the callback with HTTP 200 once processed. Klix retries up to 8 times
-over 36 hours and may deliver duplicates, so handling must be idempotent.
+over 36 hours and may deliver duplicates, so handling must be idempotent. The
+payload is a snapshot: re-fetch the purchase with `fetchTransaction()` before
+fulfilling an order.
 
 ## Refund
 
@@ -218,9 +230,10 @@ browser flow that produced the fixtures is documented in [docs/e2e.md](docs/e2e.
 
 - `testMode` does not switch URLs (Klix uses one host).
 - The customer email is required by Klix; provide `clientEmail` or a `card` with an email.
-- `pending_redirect` / `pending_redirect_delay` are not exposed; a purchase stuck in
-  `pending_execute` returns to `returnUrl` and reports `isPending()`.
-- Kotlin/Java-style extras (billing templates, subscriptions, payouts) are out of scope.
+- `pending_execute` is not reproducible on the published test brands, so `pendingRedirect`
+  handling is unit-tested only.
+- Billing templates, subscriptions and payouts are out of scope.
+- The `reference` field cannot be used to look a purchase up; always persist the id.
 
 ## License
 

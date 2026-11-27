@@ -42,6 +42,7 @@ The same page works for the authorization flow: create the purchase with
 |---|---|
 | Card purchase, 1.00 EUR | `created -> viewed -> paid`, `refund_availability: all` |
 | Refund 0.50 without `client_name` | accepted; Payment `status: "success"`, purchase became `refunded` |
+| Refund 0.10 with `client_name` | accepted; same Payment shape |
 | Hold, 3.00 EUR (`skipCapture`) | `hold`, `refund_availability: none` |
 | Partial capture 1.50 | `hold -> pending_capture -> paid`, `purchase.total` became 150 |
 | Release, 2.00 EUR | `hold -> pending_release -> released` |

@@ -185,17 +185,24 @@ Observed status histories on the sandbox (2026-11-27):
 
 The `pending_*` stages can pass within the same second, so a fetch immediately after the call usually sees the final status.
 
-Mapping proposal for Omnipay (Phase 2 to confirm):
+Mapping implemented by the gateway:
 
-| Klix status | `isSuccessful()` | `isPending()` | `isCancelled()` |
-|---|---|---|---|
-| `paid` | true | false | false |
-| `pending_execute`, `pending_charge`, `pending_capture`, `pending_release`, `pending_refund` | false | true | false |
-| `created`, `sent`, `viewed`, `hold`, `preauthorized` | false | true | false |
-| `cancelled`, `expired`, `error` | false | false | true |
-| `released`, `refunded`, `chargeback`, `overdue`, `pending_release` | false | false | false (successful payment no longer valid / needs manual handling) |
+| Klix status | `isSuccessful()` | `isPending()` | `isCancelled()` | `isFailed()` |
+|---|---|---|---|---|
+| `paid` | true | false | false | false |
+| `created`, `sent`, `viewed`, `hold`, `preauthorized`, `overdue` | false | true | false | false |
+| `pending_execute`, `pending_charge`, `pending_capture`, `pending_release`, `pending_refund` | false | true | false | false |
+| `cancelled`, `expired` | false | false | true | false |
+| `error` | false | false | false | true |
+| `released`, `refunded`, `chargeback` | false | false | false | false (needs `getStatus()` for details) |
 
-`hold` arguably maps to `pending` (authorized, not captured). `overdue` still allows payment, so it is also "pending".
+`hold` is `pending` because the money is authorized but not captured; `overdue` is `pending` because it can still be paid. `error` is a failed attempt, not a cancellation — `isFailed()` is a gateway-specific accessor since Omnipay has no such interface method. The old draft mapped `error` to `isCancelled()` and listed `pending_release`/`overdue` twice; both were corrected.
+
+### 2.3.1 Getting back to the purchase
+
+`completePurchase()` needs the purchase id: the redirect URLs are fixed at creation time, before Klix returns the `id`, so nothing the customer brings back identifies the purchase. Store the id from the creation response (`getTransactionReference()`) against the order and use it on return.
+
+Klix offers **no lookup by `reference`** (the OpenAPI document only exposes `GET /purchases/{id}/`), so the stored id is the only reliable handle. The checkout page itself gains `klix-id`/`klix-trid` query args while paying (observed), but those are not part of the documented redirect contract.
 
 ### 2.4 Amounts and currency
 
@@ -243,14 +250,16 @@ Both use the same signing scheme but **different key pairs**:
 
 - Header: `X-Signature`.
 - Value: base64-encoded **RSA PKCS#1 v1.5** signature of the **SHA-256 digest of the raw request body**.
-- SDK helper: `KlixApi::verify($content, $signature, $publicKey)` = `openssl_verify($content, base64_decode($signature), $publicKey, 'sha256WithRSAEncryption') === 1`.
+- SDK helper: `KlixApi::verify($content, $signature, $publicKey)` = `openssl_verify($content, base64_decode($signature), $publicKey, 'sha256WithRSAEncryption') === 1`. The strict `=== 1` matters: `openssl_verify()` also returns `-1` on error, which a loose truthy check would accept.
 - Verify against the **exact raw body bytes**, before any JSON re-encoding. Whitespace or key-order changes invalidate it.
-- The key from `GET /public_key/` is a JSON **string** whose embedded newlines are `\n` escapes; after `json_decode` it is a usable PEM. A key pasted with literal `\n` will fail `openssl_verify`.
+- The key from `GET /public_key/` is a JSON **string** whose embedded newlines are `\n` escapes; after `json_decode` it is a usable PEM. A key pasted with literal `\n` used to fail; the gateway now normalizes literal `\n` sequences in the configured `publicKey` before verifying (tested).
 
 Verified in this session:
 
 - the public example payload + signature + public key shipped in `vendor/klix/klix-sdk-php/examples/verify.php` verifies as `true`;
-- appending one space, or dropping the last byte, verifies as `false`.
+- appending one space, or dropping the last byte, verifies as `false`;
+- a key with literal `\n` escapes verifies after normalization;
+- an empty body and a missing `X-Signature` are rejected before any crypto runs.
 
 So the SDK example is a genuine signed payload (event `purchase.created`), and it is kept as a fixture (`tests/Mock/callback-purchase-created.*`).
 
@@ -273,9 +282,9 @@ So the SDK example is a genuine signed payload (event `purchase.created`), and i
 
 - `POST /api/v1/purchases/{id}/refund/`, body `{"amount": <minor units>, "client_name": "<max 70 chars>"}`.
 - `amount` is optional; without it the whole `refundable_amount` is refunded.
-- **`client_name` is not required.** The OpenAPI request schema lists it as required, but a
-  partial refund without it succeeded on the sandbox (observed 2026-11-27). Send it when the
-  caller provides one; otherwise omit it.
+- **`client_name` is not required.** The OpenAPI request schema lists it as required, but
+  refunds both with and without it succeeded on the sandbox (observed 2026-11-27). Send it
+  when the caller provides one; otherwise omit it.
 - Success (`200`) normally returns a **Payment** object. If the acquirer is slow it returns a
   **Purchase** with `status = pending_refund`, and the final `payment.refunded` webhook follows.
 - The Payment returned on success carries an **undocumented `status: "success"`** field (it is
@@ -345,21 +354,31 @@ callback URL). The signature scheme itself is verified against Klix's published 
 | 11 | `is_test` identifies test traffic | the full-flow test brand returned `is_test: false` | never rely on `is_test` to pick an environment |
 | 12 | partial capture amount is optional | it rewrites `purchase.total` to the captured amount | report the captured total, not the original |
 | 13 | `pending_capture` / `pending_release` imply a wait | both completed within the same second | treat them as pending but poll/fetch immediately |
+| 14 | `AGENTS.md`: PHP 7.2+ | both dependencies need PHP 8.0+ | `composer.json` requires `>=8.0`; AGENTS.md corrected |
+| 15 | `AGENTS.md`: `cancelUrl` → `failure_redirect` | Klix has separate `cancel_redirect` and `failure_redirect` | `cancelUrl` → `cancel_redirect`; `failureUrl` (fallback `cancelUrl`, then `returnUrl`) → `failure_redirect` |
+| 16 | `reference` looks usable as an order handle | the API only exposes `GET /purchases/{id}/`; no lookup by reference | persist and return the purchase id |
+| 17 | a `pending_execute` purchase shows Klix's waiting screen | `pending_redirect` sends the customer back with the pending status | `returnUrl` is also sent as `pending_redirect` |
+| 18 | `testMode` can guard against live charges | `is_test` was `false` on Klix's own full-flow test brand | no `is_test` guard; testMode stays a no-op |
+| 19 | an itemised order and `amount` may disagree | Klix would silently charge the products total | the package reconciles them and throws |
 
 ## 8. Resolved and remaining questions
 
 Resolved during implementation:
 
-1. **Public API surface.** The user chose to include capture, void (cancel) and a separate
-   release, in addition to purchase/complete/fetch/notification/refund.
+1. **Public API surface.** The owner chose purchase/complete/fetch/notification/refund plus
+   capture, void (cancel) and a separate release. A later review recommended deferring
+   capture/release/void to v0.2; the owner's decision stands and those paths are implemented,
+   tested and verified against the sandbox.
 2. **Adapter boundary.** `KlixClientInterface` speaks arrays; the SDK supplies transport only.
-3. **Signing key.** Required `publicKey` parameter.
-4. **`testMode`.** Stored no-op.
-5. **`client_name`.** Not required; sent only when supplied.
+   A PSR-18 adapter could replace it later without touching the Omnipay layer.
+3. **Signing key.** Required `publicKey` parameter, with literal `\n` normalization.
+4. **`testMode`.** Stored no-op; an `is_test` guard was rejected because the flag is unreliable.
+5. **`client_name`.** Optional; both variants verified on the sandbox.
 
 Still open:
 
 - A live webhook delivery with a real `X-Signature` header has not been captured; it needs a
   publicly reachable callback URL. The verification code is tested against Klix's own signed
   example and a tampered body instead.
-- `pending_redirect` / `pending_redirect_delay` remain unexposed in v1.
+- `pending_execute` itself was not reproduced (needs a slow bank/PIS sandbox), so
+  `pending_redirect` is wired but only covered by unit tests.
