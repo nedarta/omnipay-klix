@@ -41,6 +41,10 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
 
         $publicKey = $this->requireParameter('publicKey', 'publicKey');
 
+        // A PEM copied from the JSON response or a config file often contains
+        // literal backslash-n sequences instead of real newlines.
+        $publicKey = str_replace('\\n', "\n", trim($publicKey));
+
         if (!KlixApi::verify($body, $signature, $publicKey)) {
             throw new InvalidResponseException('The Klix notification signature is invalid');
         }

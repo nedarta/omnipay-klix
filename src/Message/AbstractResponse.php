@@ -7,10 +7,15 @@ use Omnipay\Common\Message\AbstractResponse as CommonAbstractResponse;
 abstract class AbstractResponse extends CommonAbstractResponse
 {
     /**
-     * Statuses after which the purchase can no longer be paid successfully and
-     * the attempt should be treated as finished unsuccessfully.
+     * Statuses after which the purchase can no longer be paid successfully.
      */
-    private const CANCELLED_STATUSES = ['cancelled', 'expired', 'error'];
+    private const CANCELLED_STATUSES = ['cancelled', 'expired'];
+
+    /**
+     * Statuses that represent a failed attempt (declined, errored), which is
+     * not the same as a cancellation.
+     */
+    private const FAILED_STATUSES = ['error'];
 
     /**
      * Statuses that are neither final nor successful: the caller should wait
@@ -87,6 +92,19 @@ abstract class AbstractResponse extends CommonAbstractResponse
         $status = $this->getStatus();
 
         return $status !== null && in_array($status, self::CANCELLED_STATUSES, true);
+    }
+
+    /**
+     * The purchase ended in a failed attempt (Klix `error`).
+     *
+     * Omnipay's ResponseInterface has no `isFailed()`; like `isPending()`, this
+     * is a gateway-specific accessor.
+     */
+    public function isFailed(): bool
+    {
+        $status = $this->getStatus();
+
+        return $status !== null && in_array($status, self::FAILED_STATUSES, true);
     }
 
     public function getAmountInteger(): ?int

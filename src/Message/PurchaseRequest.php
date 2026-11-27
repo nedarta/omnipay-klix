@@ -29,6 +29,9 @@ class PurchaseRequest extends AbstractRequest
         $this->requireParameter('apiKey', 'apiKey');
         $this->validate('amount', 'currency', 'returnUrl');
 
+        $returnUrl = (string) $this->getReturnUrl();
+        $cancelUrl = $this->stringParameter('cancelUrl');
+
         $payload = [
             'brand_id' => $this->getBrandId(),
             'client' => $this->client(),
@@ -36,9 +39,23 @@ class PurchaseRequest extends AbstractRequest
                 'currency' => $this->getCurrency(),
                 'products' => $this->products(),
             ],
-            'success_redirect' => $this->getReturnUrl(),
-            'failure_redirect' => $this->getFailureUrl() ?? $this->getReturnUrl(),
+            'success_redirect' => $returnUrl,
+            'failure_redirect' => $this->getFailureUrl() ?? $cancelUrl ?? $returnUrl,
+            // Without this Klix shows its own "awaiting status" screen for
+            // pending_execute purchases; sending the customer back lets
+            // completePurchase() report the pending status instead.
+            'pending_redirect' => $this->getPendingUrl() ?? $returnUrl,
         ];
+
+        $pendingRedirectDelay = $this->getPendingRedirectDelay();
+        if ($pendingRedirectDelay !== null) {
+            if ($pendingRedirectDelay < 0 || $pendingRedirectDelay > 180) {
+                throw new InvalidRequestException(
+                    'The pendingRedirectDelay parameter must be between 0 and 180 seconds'
+                );
+            }
+            $payload['pending_redirect_delay'] = $pendingRedirectDelay;
+        }
 
         $reference = $this->stringParameter('transactionId');
         if ($reference !== null) {
@@ -51,7 +68,6 @@ class PurchaseRequest extends AbstractRequest
             $payload['reference'] = $reference;
         }
 
-        $cancelUrl = $this->stringParameter('cancelUrl');
         if ($cancelUrl !== null) {
             $payload['cancel_redirect'] = $cancelUrl;
         }
@@ -100,6 +116,28 @@ class PurchaseRequest extends AbstractRequest
     public function setFailureUrl(?string $value): self
     {
         return $this->setParameter('failureUrl', $value);
+    }
+
+    public function getPendingUrl(): ?string
+    {
+        return $this->stringParameter('pendingUrl');
+    }
+
+    public function setPendingUrl(?string $value): self
+    {
+        return $this->setParameter('pendingUrl', $value);
+    }
+
+    public function getPendingRedirectDelay(): ?int
+    {
+        $value = $this->getParameter('pendingRedirectDelay');
+
+        return is_int($value) ? $value : null;
+    }
+
+    public function setPendingRedirectDelay(?int $value): self
+    {
+        return $this->setParameter('pendingRedirectDelay', $value);
     }
 
     public function getLanguage(): ?string
@@ -192,6 +230,7 @@ class PurchaseRequest extends AbstractRequest
         }
 
         $products = [];
+        $itemsTotal = 0.0;
 
         foreach ($items as $item) {
             $name = $item->getName() !== '' ? $item->getName() : $item->getDescription();
@@ -203,11 +242,25 @@ class PurchaseRequest extends AbstractRequest
                 );
             }
 
+            $quantity = (float) ($item->getQuantity() ?: 1);
+            $unitPrice = $this->toMinorUnits($price);
+            $itemsTotal += $unitPrice * $quantity;
+
             $products[] = [
                 'name' => $this->productName($name),
-                'quantity' => (float) ($item->getQuantity() ?: 1),
-                'price' => $this->toMinorUnits($price),
+                'quantity' => $quantity,
+                'price' => $unitPrice,
             ];
+        }
+
+        $amount = $this->getAmountInteger();
+
+        if ($amount !== null && (int) round($itemsTotal) !== $amount) {
+            throw new InvalidRequestException(sprintf(
+                'The items total %d minor units does not match the amount %d minor units',
+                (int) round($itemsTotal),
+                $amount
+            ));
         }
 
         return $products;

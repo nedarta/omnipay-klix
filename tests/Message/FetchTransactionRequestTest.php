@@ -48,7 +48,7 @@ final class FetchTransactionRequestTest extends TestCase
         self::assertSame('created', $response->getStatus());
     }
 
-    public function testAFailedPurchaseIsCancelledAndSurfacesTheDeclineReason(): void
+    public function testAFailedPurchaseIsFailedNotCancelled(): void
     {
         $purchase = $this->fixture('purchase-created.json');
         $purchase['status'] = 'error';
@@ -66,10 +66,27 @@ final class FetchTransactionRequestTest extends TestCase
         ])->send();
 
         self::assertFalse($response->isSuccessful());
-        self::assertTrue($response->isCancelled());
+        self::assertTrue($response->isFailed());
+        self::assertFalse($response->isCancelled());
         self::assertSame('Insufficient funds', $response->getMessage());
         self::assertInstanceOf(FetchTransactionResponse::class, $response);
         self::assertSame('insufficient_funds', $response->getPaymentErrorCode());
+    }
+
+    public function testACancelledPurchaseIsCancelled(): void
+    {
+        $purchase = $this->fixture('purchase-created.json');
+        $purchase['status'] = 'cancelled';
+
+        $client = new MockKlixClient();
+        $client->getPurchaseResponse = $purchase;
+
+        $response = $this->gateway($client)->fetchTransaction([
+            'transactionReference' => '0f8fad5b-d9cb-469f-a165-70867728950e',
+        ])->send();
+
+        self::assertTrue($response->isCancelled());
+        self::assertFalse($response->isFailed());
     }
 
     public function testCompletePurchaseUsesTheSameLookupWithItsOwnResponse(): void

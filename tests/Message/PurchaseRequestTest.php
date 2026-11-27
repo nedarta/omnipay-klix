@@ -41,7 +41,8 @@ final class PurchaseRequestTest extends TestCase
         ]], $data['purchase']['products']);
         self::assertSame('ORDER-7', $data['reference']);
         self::assertSame('https://shop.test/ok', $data['success_redirect']);
-        self::assertSame('https://shop.test/ok', $data['failure_redirect']);
+        self::assertSame('https://shop.test/cancel', $data['failure_redirect']);
+        self::assertSame('https://shop.test/ok', $data['pending_redirect']);
         self::assertSame('https://shop.test/cancel', $data['cancel_redirect']);
         self::assertSame('https://shop.test/notify', $data['success_callback']);
         self::assertSame(['klix'], $data['payment_method_whitelist']);
@@ -60,6 +61,40 @@ final class PurchaseRequestTest extends TestCase
         ])->getData();
 
         self::assertSame('https://shop.test/fail', $data['failure_redirect']);
+        self::assertSame('https://shop.test/ok', $data['pending_redirect']);
+    }
+
+    public function testPendingUrlAndDelayAreForwarded(): void
+    {
+        $data = $this->gateway()->purchase([
+            'amount' => '1.00',
+            'currency' => 'EUR',
+            'returnUrl' => 'https://shop.test/ok',
+            'pendingUrl' => 'https://shop.test/pending',
+            'pendingRedirectDelay' => 5,
+            'description' => 'Order',
+            'clientEmail' => 'buyer@example.com',
+        ])->getData();
+
+        self::assertSame('https://shop.test/pending', $data['pending_redirect']);
+        self::assertSame(5, $data['pending_redirect_delay']);
+    }
+
+    public function testAnOutOfRangePendingDelayIsRejected(): void
+    {
+        $request = $this->gateway()->purchase([
+            'amount' => '1.00',
+            'currency' => 'EUR',
+            'returnUrl' => 'https://shop.test/ok',
+            'pendingRedirectDelay' => 181,
+            'description' => 'Order',
+            'clientEmail' => 'buyer@example.com',
+        ]);
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('pendingRedirectDelay');
+
+        $request->getData();
     }
 
     public function testItemsAreConvertedToProductsInMinorUnits(): void
@@ -81,6 +116,26 @@ final class PurchaseRequestTest extends TestCase
             ['name' => 'Widget', 'quantity' => 2.0, 'price' => 500],
             ['name' => 'Gadget', 'quantity' => 1.0, 'price' => 99],
         ], $data['purchase']['products']);
+    }
+
+    public function testItRejectsItemsThatDoNotAddUpToTheAmount(): void
+    {
+        $items = new ItemBag([
+            ['name' => 'Widget', 'quantity' => 2, 'price' => '5.00'],
+        ]);
+
+        $request = $this->gateway()->purchase([
+            'amount' => '9.99',
+            'currency' => 'EUR',
+            'returnUrl' => 'https://shop.test/ok',
+            'clientEmail' => 'buyer@example.com',
+            'items' => $items,
+        ]);
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('does not match the amount');
+
+        $request->getData();
     }
 
     public function testItTakesTheEmailFromTheCard(): void

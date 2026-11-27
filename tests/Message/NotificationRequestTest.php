@@ -21,6 +21,15 @@ final class NotificationRequestTest extends TestCase
         self::assertFalse($notification->isSuccessful());
     }
 
+    public function testAPublicKeyWithLiteralBackslashNIsAccepted(): void
+    {
+        $key = str_replace("\n", '\\n', $this->fixtureRaw('callback-public-key.pem'));
+
+        $notification = $this->gateway($this->signedExample(), $key)->acceptNotification();
+
+        self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus());
+    }
+
     public function testSendReturnsTheNotification(): void
     {
         $notification = $this->gateway($this->signedExample())->acceptNotification()->send();
