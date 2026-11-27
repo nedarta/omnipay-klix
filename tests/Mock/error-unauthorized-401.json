@@ -1,0 +1,11 @@
+{
+    "status": 401,
+    "body": {
+        "__all__": [
+            {
+                "message": "Incorrect secret_key",
+                "code": "authentication_failed"
+            }
+        ]
+    }
+}

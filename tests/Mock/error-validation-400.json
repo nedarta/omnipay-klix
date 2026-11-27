@@ -1,0 +1,13 @@
+{
+    "status": 400,
+    "body": {
+        "purchase": {
+            "products": [
+                {
+                    "message": "Ensure this field has at least 1 elements.",
+                    "code": "min_length"
+                }
+            ]
+        }
+    }
+}
