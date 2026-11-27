@@ -126,12 +126,19 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
    locked due to a billing issue"; resolve in GitHub billing, then rerun the run
    for `main`. The workflow validates `composer.json`, resolves dependencies per
    PHP version (no lock file is committed) and includes a PHP 8.0
-   `--prefer-lowest` job. It has not run on a runner. Docker is unavailable, and the
-   Ubuntu 26.04 WSL distro's ondrej PPA ships only PHP 8.5 (no php8.0 packages), so
-   the PHP 8.0 floor is verified only via platform-resolved dependencies and a
-   PHP 8.1 run.
+   `--prefer-lowest` job. It has not run on a runner.
 
-   To close it, use Docker (`Dockerfile`, `php:8.0-cli`) or an Ubuntu 22.04/24.04
+   **The PHP 8.0 floor is verified locally, not in CI.** A clean `git archive`
+   copy with `composer update --prefer-lowest --prefer-stable` on PHP 8.0.30
+   (portable Windows NTS build) resolved PHPUnit 9.6.33, PHPStan 2.2.0,
+   php-cs-fixer 3.0.0, omnipay/common 3.5.0 and symfony/http-foundation 5.4.57:
+   97 tests / 373 assertions, PHPStan level 8 and CS-Fixer clean. Only
+   `NotificationRequest` needed a typing fix, because Symfony 5.4's phpdoc types
+   `Request::getContent()` as `string|resource`; runtime behaviour is unchanged.
+   Docker is unavailable and the Ubuntu 26.04 WSL distro ships no php8.0
+   packages, so this was not a container run.
+
+   To repeat with Docker (`Dockerfile`, `php:8.0-cli`) or an Ubuntu 22.04/24.04
    WSL distro:
 
    ```bash

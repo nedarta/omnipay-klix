@@ -29,6 +29,14 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
     {
         $body = $this->httpRequest->getContent();
 
+        // Symfony documents `getContent()` as `string|resource`: a resource only
+        // comes back when it is asked for, but a custom request may hand us a
+        // stream, so read it rather than relying on that assumption.
+        if (!is_string($body)) {
+            $contents = stream_get_contents($body);
+            $body = $contents === false ? '' : $contents;
+        }
+
         if ($body === '') {
             throw new InvalidRequestException('The Klix notification body is empty');
         }

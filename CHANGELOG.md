@@ -10,6 +10,13 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
   documented): a handler can receive events for purchases it did not create. Ignore
   unknown references and keep notification handling idempotent.
 
+### Fixed
+
+- `NotificationRequest` reads the request body only if it is not a string, so the
+  `string|resource` return that `symfony/http-foundation` 5.4 documents for
+  `Request::getContent()` no longer fails PHPStan on the lowest dependency set.
+  Normal string bodies behave exactly as before.
+
 ## 0.2.1 - 2026-11-27
 
 ### Added
