@@ -47,6 +47,9 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
   claim is actually exercised instead of being blocked by a lock generated on PHP 8.4.
 - `phpunit.xml.dist` no longer uses PHPUnit 10-only configuration, so the suite runs
   on PHPUnit 9.6 (PHP 8.0) and 11 alike.
+- Documented the SDK transport trade-off: the package uses the SDK's Guzzle client,
+  ignores Omnipay's `$this->httpClient`, and depends on `KlixApi` plus its protected
+  `$client`. A compatibility test now guards both internals.
 
 ## 0.1.1 - 2026-11-27
 

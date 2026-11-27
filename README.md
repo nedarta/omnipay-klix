@@ -18,6 +18,36 @@ It wraps the official [`klix/klix-sdk-php`](https://github.com/klix-app/merchant
 composer require nedarta/omnipay-klix
 ```
 
+## HTTP client and SDK integration
+
+The gateway does **not** use Omnipay's `$this->httpClient`. A PSR-18 client passed to
+`Omnipay::create()` or the `Gateway` constructor is ignored, because transport goes
+through the Klix SDK:
+
+- `Client\RawKlixApi` extends the SDK's `Klix\KlixApi`, calls its constructor, and
+  reuses its protected `$this->client` (a Guzzle client with base URI and Bearer
+  auth). It does not call the SDK's `request()`; it sends directly and returns the
+  decoded JSON so no SDK model loses fields.
+- This is a deliberate trade-off: full payload fidelity and one place for error
+  mapping, at the cost of depending on two SDK internals (`KlixApi` as parent and
+  its protected `$client`). A compatibility test fails loudly if an SDK upgrade
+  changes either.
+
+To customise transport (timeouts, proxies) or inject a mock, provide a client:
+
+```php
+use Omnipay\Klix\Client\KlixSdkClient;
+
+$gateway->setKlixClient(new KlixSdkClient(
+    brandId: $brandId,
+    apiKey: $apiKey,
+    options: ['timeout' => 15, 'connect_timeout' => 5, 'proxy' => 'http://proxy:3128'],
+));
+```
+
+Any custom `Omnipay\Klix\Client\KlixClientInterface` implementation works too; tests
+use `setKlixClient()` with an in-memory double.
+
 ## Gateway parameters
 
 | Parameter | Required | Description |
