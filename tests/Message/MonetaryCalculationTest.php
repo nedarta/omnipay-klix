@@ -75,6 +75,47 @@ final class MonetaryCalculationTest extends TestCase
         self::assertSame(1, $data['purchase']['products'][0]['price']);
     }
 
+    public function testARoundingTieGoesUp(): void
+    {
+        $data = $this->data('EUR', '0.02', [
+            ['name' => 'Tie', 'quantity' => '0.5', 'price' => '0.03'],
+        ]);
+
+        // 1.5 minor units: a tie rounds up to 2.
+        self::assertSame(3, $data['purchase']['products'][0]['price']);
+    }
+
+    public function testAFractionalLineOnALargePriceStaysExact(): void
+    {
+        $data = $this->data('EUR', '60.00', [
+            ['name' => 'Bulk', 'quantity' => '1.5', 'price' => '40.00'],
+        ]);
+
+        self::assertSame(4000, $data['purchase']['products'][0]['price']);
+    }
+
+    public function testSixDecimalQuantitiesAreConsumedExactly(): void
+    {
+        $data = $this->data('EUR', '1.23', [
+            ['name' => 'Precise', 'quantity' => '1.234567', 'price' => '1.00'],
+        ]);
+
+        // 123.4567 minor units rounds to 123.
+        self::assertSame(100, $data['purchase']['products'][0]['price']);
+    }
+
+    public function testAFractionalLineThatWouldOverflowIsRejected(): void
+    {
+        $request = $this->request('KWD', '0.001', [
+            ['name' => 'Huge', 'quantity' => '1.5', 'price' => '9223372036854775.807'],
+        ]);
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('too large');
+
+        $request->getData();
+    }
+
     public function testPriceDigitsBeyondCurrencyPrecisionRoundHalfUp(): void
     {
         $data = $this->data('EUR', '1.01', [

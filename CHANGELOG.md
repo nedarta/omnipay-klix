@@ -22,6 +22,9 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
   (`require-dev` keeps the adapter tested). `KlixSdkClient` remains available for
   callers who want the SDK's Guzzle transport, and signature verification no longer
   calls the SDK.
+- Line totals for fractional quantities are now computed with integer arithmetic
+  only; the last `round()` on a double left the money path. Results are unchanged
+  for ordinary amounts, and overflow still throws `InvalidRequestException`.
 
 ### Documented
 

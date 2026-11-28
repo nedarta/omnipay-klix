@@ -128,10 +128,10 @@ abstract class AbstractRequest extends CommonAbstractRequest
      * Multiply an integer minor-unit price by a scaled quantity and round the
      * result half-up to a whole minor unit.
      *
-     * Whole units use integer arithmetic. The sub-unit fraction is rounded with
-     * a double, which is exact for integers below 2^53 and keeps ordinary
-     * prices working on 32-bit PHP builds (where scaling everything by
-     * {@see QUANTITY_SCALE} would overflow).
+     * All arithmetic is integer. The sub-unit part is split into base-1000
+     * digits so its intermediate products stay small enough for 32-bit PHP,
+     * where a direct `unitPrice * remainder` can overflow even though the
+     * result fits.
      *
      * @throws InvalidRequestException When the multiplication would overflow.
      */
@@ -150,13 +150,47 @@ abstract class AbstractRequest extends CommonAbstractRequest
             return $total;
         }
 
-        $fraction = (int) round($unitPrice * ($remainder / self::QUANTITY_SCALE));
+        $fraction = $this->fractionalTotal($unitPrice, $remainder);
 
         if ($fraction > PHP_INT_MAX - $total) {
             throw new InvalidRequestException('The item price and quantity are too large');
         }
 
         return $total + $fraction;
+    }
+
+    /**
+     * `round(unitPrice * remainder / QUANTITY_SCALE)`, half-up, in integers.
+     *
+     * `remainder` is below 1000^2, so splitting both factors into base-1000
+     * digits keeps every intermediate below 1000^3.
+     *
+     * @param int $remainder 1 to QUANTITY_SCALE - 1.
+     *
+     * @throws InvalidRequestException When the multiplication would overflow.
+     */
+    private function fractionalTotal(int $unitPrice, int $remainder): int
+    {
+        $units = intdiv($unitPrice, self::QUANTITY_SCALE);
+        $subUnits = $unitPrice % self::QUANTITY_SCALE;
+
+        $subHigh = intdiv($subUnits, 1000);
+        $subLow = $subUnits % 1000;
+        $remHigh = intdiv($remainder, 1000);
+        $remLow = $remainder % 1000;
+
+        // 500 is a half of 1000, so adding it to the middle digit rounds half-up.
+        $middle = $subHigh * $remLow + $subLow * $remHigh
+            + intdiv($subLow * $remLow, 1000) + 500;
+        $carry = intdiv($middle, 1000);
+
+        $fixed = $subHigh * $remHigh + $carry;
+
+        if ($units > 0 && $units > intdiv(PHP_INT_MAX - $fixed, $remainder)) {
+            throw new InvalidRequestException('The item price and quantity are too large');
+        }
+
+        return $units * $remainder + $fixed;
     }
 
     /**

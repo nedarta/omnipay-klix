@@ -91,6 +91,7 @@ is in `docs/klix-notes.md`.
 | D-16 | Transport is Omnipay's `$httpClient` (`HttpClient`); the SDK is an optional `KlixSdkClient` adapter |
 | D-17 | `webhookPublicKey` is verified alongside `publicKey`, so one gateway handles callbacks and webhooks |
 | D-18 | `isRefund()`/`isChargeback()`/`isChargebackReversed()` name reversal events; mapping is unchanged |
+| D-19 | Line totals are integer-only (base-1000 split for fractional quantities), half-up |
 
 ## Tooling (MCP)
 

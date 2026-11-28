@@ -323,6 +323,19 @@ compare `getEventType()` against three strings to avoid treating a refund as a
 pending payment. Named helpers make the safe branch the obvious one without
 changing the documented status contract.
 
+## D-19 Line totals: integer half-up, no floats
+
+**Decision.** A line total is computed entirely with integers. The sub-unit part of a
+fractional quantity is multiplied in base-1000 digits, keeping every intermediate
+below 1000^3, and half-up rounding adds half the divisor before the integer division.
+An overflow still throws `InvalidRequestException`.
+
+**Why.** The previous code rounded `unitPrice * remainder / QUANTITY_SCALE` with
+`round()` on a double. It was exact for ordinary amounts, but it relied on binary
+floating point in a money path, and fractional quantities have not been observed
+against the sandbox. The integer form is deterministic on 64- and 32-bit PHP and can
+be checked by hand.
+
 ## Open items
 
 - Refund `client_name` is **not** required: refunds with and without it both succeeded on the
