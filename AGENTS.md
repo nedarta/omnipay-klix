@@ -21,8 +21,9 @@ Packagist: <https://packagist.org/packages/nedarta/omnipay-klix>.
 
 ## Goal
 
-An [Omnipay](https://omnipay.thephpleague.com/) v3 gateway, `nedarta/omnipay-klix`,
-wrapping the official `klix/klix-sdk-php` SDK.
+An [Omnipay](https://omnipay.thephpleague.com/) v3 gateway, `nedarta/omnipay-klix`.
+Transport goes through Omnipay's `$httpClient` (D-16); the official
+`klix/klix-sdk-php` SDK is an optional adapter (`KlixSdkClient`).
 
 v1 scope (owner-approved; a later review suggested deferring the last three to
 v0.2, but they are implemented, unit-tested and verified on the sandbox, so they
@@ -87,6 +88,7 @@ is in `docs/klix-notes.md`.
 | D-13 | Item totals use exact decimal/integer arithmetic; quantities must be positive decimals |
 | D-14 | `release()` has no `supports*` flag because Omnipay defines none |
 | D-15 | Only `purchase.paid`/`purchase.captured` are `STATUS_COMPLETED`; refund/chargeback events are pending |
+| D-16 | Transport is Omnipay's `$httpClient` (`HttpClient`); the SDK is an optional `KlixSdkClient` adapter |
 
 ## Tooling (MCP)
 

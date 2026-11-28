@@ -2,7 +2,9 @@
 
 namespace Omnipay\Klix\Tests;
 
+use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use Omnipay\Klix\Gateway;
+use Omnipay\Klix\Tests\Mock\RecordingHttpClient;
 
 final class GatewayTest extends TestCase
 {
@@ -88,5 +90,29 @@ final class GatewayTest extends TestCase
 
         self::assertSame('brand-1', $request->getBrandId());
         self::assertSame('secret', $request->getApiKey());
+    }
+
+    public function testTheHttpClientPassedToOmnipayIsUsedByDefault(): void
+    {
+        $http = (new RecordingHttpClient())
+            ->queue(new GuzzleResponse(201, [], $this->fixtureRaw('purchase-created.json')));
+
+        $gateway = new Gateway($http);
+        $gateway->initialize(['brandId' => 'brand-1', 'apiKey' => 'secret-key']);
+
+        $response = $gateway->purchase([
+            'amount' => '1.00',
+            'currency' => 'EUR',
+            'returnUrl' => 'https://shop.test/ok',
+            'clientEmail' => 'buyer@example.com',
+            'description' => 'Order',
+        ])->send();
+
+        self::assertTrue($response->isRedirect());
+        self::assertSame('https://portal.klix.app/p/0f8fad5b-d9cb-469f-a165-70867728950e/', $response->getRedirectUrl());
+
+        self::assertCount(1, $http->requests);
+        self::assertSame('https://portal.klix.app/api/v1/purchases/', $http->requests[0]['uri']);
+        self::assertSame('Bearer secret-key', $http->requests[0]['headers']['Authorization']);
     }
 }

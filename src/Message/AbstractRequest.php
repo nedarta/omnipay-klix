@@ -4,9 +4,8 @@ namespace Omnipay\Klix\Message;
 
 use Omnipay\Common\Exception\InvalidRequestException;
 use Omnipay\Common\Message\AbstractRequest as CommonAbstractRequest;
+use Omnipay\Klix\Client\HttpClient;
 use Omnipay\Klix\Client\KlixClientInterface;
-use Omnipay\Klix\Client\KlixSdkClient;
-use Omnipay\Klix\Client\RawKlixApi;
 use Omnipay\Klix\Exception\KlixApiException;
 
 abstract class AbstractRequest extends CommonAbstractRequest
@@ -34,7 +33,7 @@ abstract class AbstractRequest extends CommonAbstractRequest
 
     public function getEndpoint(): string
     {
-        return $this->stringParameter('endpoint') ?? RawKlixApi::DEFAULT_BASE;
+        return $this->stringParameter('endpoint') ?? KlixClientInterface::DEFAULT_BASE;
     }
 
     public function setEndpoint(?string $value): self
@@ -48,7 +47,9 @@ abstract class AbstractRequest extends CommonAbstractRequest
     }
 
     /**
-     * @throws InvalidRequestException When the gateway has no credentials.
+     * The gateway's own HTTP client, unless a client was injected.
+     *
+     * @throws InvalidRequestException When the gateway has no API key.
      */
     public function getKlixClient(): KlixClientInterface
     {
@@ -58,8 +59,8 @@ abstract class AbstractRequest extends CommonAbstractRequest
             return $client;
         }
 
-        return $this->resolvedClient ??= new KlixSdkClient(
-            $this->requireParameter('brandId'),
+        return $this->resolvedClient ??= new HttpClient(
+            $this->httpClient,
             $this->requireParameter('apiKey'),
             $this->getEndpoint()
         );

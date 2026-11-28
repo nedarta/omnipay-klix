@@ -17,6 +17,11 @@ use Omnipay\Klix\Exception\KlixApiException;
 interface KlixClientInterface
 {
     /**
+     * One host for test and live; the credentials decide which.
+     */
+    public const DEFAULT_BASE = 'https://portal.klix.app/api/v1/';
+
+    /**
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */

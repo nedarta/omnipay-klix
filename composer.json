@@ -7,13 +7,16 @@
     "require": {
         "php": ">=8.0",
         "ext-openssl": "*",
-        "omnipay/common": "^3.5",
-        "klix/klix-sdk-php": "^4.0"
+        "omnipay/common": "^3.5"
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.0",
+        "klix/klix-sdk-php": "^4.0",
         "phpstan/phpstan": "^2.2",
         "phpunit/phpunit": "^9.6 || ^10.5 || ^11.0"
+    },
+    "suggest": {
+        "klix/klix-sdk-php": "Lets Omnipay\\Klix\\Client\\KlixSdkClient reuse the official SDK's Guzzle transport instead of the gateway HTTP client."
     },
     "autoload": {
         "psr-4": {

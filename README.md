@@ -8,13 +8,16 @@
 
 Supports the redirect purchase flow, status lookup, refunds, capture/release of
 authorized payments, cancellation, and signed webhook / callback verification.
-It wraps the official [`klix/klix-sdk-php`](https://github.com/klix-app/merchant-api-php).
+Transport goes through Omnipay's HTTP client; the official
+[`klix/klix-sdk-php`](https://github.com/klix-app/merchant-api-php) is available as
+an optional adapter.
 
 ## Requirements
 
 - PHP 8.0 or newer
 - `ext-openssl` (webhook signature verification)
 - An Omnipay v3 application
+- Optional: `klix/klix-sdk-php` if you want the SDK transport
 
 ## Installation
 
@@ -22,22 +25,26 @@ It wraps the official [`klix/klix-sdk-php`](https://github.com/klix-app/merchant
 composer require nedarta/omnipay-klix
 ```
 
+The SDK is not installed with the package. Add it only if you want
+`KlixSdkClient`:
+
+```bash
+composer require klix/klix-sdk-php
+```
+
 ## HTTP client and SDK integration
 
-The gateway does **not** use Omnipay's `$this->httpClient`. A PSR-18 client passed to
-`Omnipay::create()` or the `Gateway` constructor is ignored, because transport goes
-through the Klix SDK:
+Transport uses Omnipay's own `$httpClient`, so a PSR-18 client or a mock passed to
+`Omnipay::create()` or the `Gateway` constructor is honoured:
 
-- `Client\RawKlixApi` extends the SDK's `Klix\KlixApi`, calls its constructor, and
-  reuses its protected `$this->client` (a Guzzle client with base URI and Bearer
-  auth). It does not call the SDK's `request()`; it sends directly and returns the
-  decoded JSON so no SDK model loses fields.
-- This is a deliberate trade-off: full payload fidelity and one place for error
-  mapping, at the cost of depending on two SDK internals (`KlixApi` as parent and
-  its protected `$client`). A compatibility test fails loudly if an SDK upgrade
-  changes either.
+- `Client\HttpClient` implements `KlixClientInterface` over
+  `Omnipay\Common\Http\ClientInterface`. It sends JSON directly and returns the
+  decoded body, so payloads stay plain arrays and no SDK model can lose fields.
+- Every transport maps errors through `Client\ErrorFactory`, so the exception
+  shape is identical whichever client you use.
 
-To customise transport (timeouts, proxies) or inject a mock, provide a client:
+The official SDK is an optional adapter. Install it and pass a `KlixSdkClient` to
+reuse the SDK's Guzzle client (timeouts, proxies, handlers):
 
 ```php
 use Omnipay\Klix\Client\KlixSdkClient;
@@ -48,6 +55,10 @@ $gateway->setKlixClient(new KlixSdkClient(
     options: ['timeout' => 15, 'connect_timeout' => 5, 'proxy' => 'http://proxy:3128'],
 ));
 ```
+
+`KlixSdkClient` reaches into two SDK internals (`KlixApi` as parent and its
+protected `$client`); a compatibility test fails loudly if an SDK upgrade changes
+either. Nothing else in the package depends on the SDK.
 
 Any custom `Omnipay\Klix\Client\KlixClientInterface` implementation works too; tests
 use `setKlixClient()` with an in-memory double.
@@ -301,7 +312,7 @@ $response->getFieldErrors(); // ['purchase.products' => [['message' => …, 'cod
 ```
 
 The API key is never included in error messages or exceptions. Transport
-failures keep the HTTP status, Klix code and messages, but the Guzzle exception
+failures keep the HTTP status, Klix code and messages, but the transport exception
 is not retained: its request would expose the `Authorization` header through
 `getPrevious()`. Exceptions are also built with trace arguments suppressed, so
 request payloads (customer email, names) do not leak through `getTrace()`.

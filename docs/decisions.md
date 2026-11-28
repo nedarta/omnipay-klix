@@ -279,7 +279,27 @@ the safe outcome for every reversal. The event type carries the precise meaning.
 
 **Behaviour change.** Before this, `payment.refunded` and
 `payment.chargeback_reversed` were completed, and `payment.charged_back` was failed.
-The package is not on Packagist yet, so this is the cheapest point to correct it.
+The package was not on Packagist yet when this was chosen, which made it the
+cheapest point to correct.
+
+## D-16 Transport: Omnipay's HTTP client by default, SDK optional
+
+**Decision.** `Client\HttpClient` implements `KlixClientInterface` over
+`Omnipay\Common\Http\ClientInterface`, so the gateway uses `$httpClient` like every
+other Omnipay gateway. `klix/klix-sdk-php` moves from `require` to `suggest` (and
+`require-dev`, so the adapter is still tested); `KlixSdkClient` stays as an opt-in
+adapter. Signature verification no longer calls the SDK. Error construction is shared
+by every transport through `Client\ErrorFactory`.
+
+**Why.** Ignoring `$httpClient` broke Omnipay conventions silently: mock-response
+testing, and a PSR-18/Guzzle client injected through `Omnipay::create()`, had no
+effect. It also made two SDK internals part of the runtime contract. The SDK is still
+useful as a transport, so it remains available without being mandatory.
+
+**Trade-off.** Two transports to keep in sync. The SDK adapter is still coupled to
+`KlixApi` as a parent and its protected `$client`; `RawKlixApiCompatibilityTest`
+fails loudly when an SDK upgrade changes either. Both paths share the error mapping
+and run the same contract test suite.
 
 ## Open items
 
@@ -290,8 +310,9 @@ The package is not on Packagist yet, so this is the cheapest point to correct it
   screen. `pendingRedirectDelay` is exposed and validated to 0–180. The state itself was not
   reproduced (needs a slow bank/PIS sandbox), so this path is unit-tested only.
 - Card payments, holds, partial captures, releases, refunds and a partially refunded purchase
-  have real fixtures. A real webhook delivery is still missing and needs a public callback
-  URL; the signature and payload contract is covered by tests with real RSA signatures and
-  Klix's signed example.
+  have real fixtures. Real sandbox deliveries were also verified on 2026-11-27: `purchase.paid`
+  as both `success_callback` and webhook, and `payment.refunded` as a webhook, each with the
+  expected key. No raw signed body is committed (it embeds the caller IP); the payload shapes
+  stay covered by generated-signature tests and Klix's signed example (see `docs/e2e.md`).
 - `Gateway::setKlixClient()` was added beyond the original sketch so the transport can be
   injected in tests and by applications with their own HTTP stack.

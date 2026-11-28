@@ -2,7 +2,6 @@
 
 namespace Omnipay\Klix\Message;
 
-use Klix\KlixApi;
 use Omnipay\Common\Exception\InvalidRequestException;
 use Omnipay\Common\Exception\InvalidResponseException;
 use Omnipay\Common\Message\NotificationInterface;
@@ -53,7 +52,7 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
         // literal backslash-n sequences instead of real newlines.
         $publicKey = str_replace('\\n', "\n", trim($publicKey));
 
-        if (!KlixApi::verify($body, $signature, $publicKey)) {
+        if (!$this->verifySignature($body, $signature, $publicKey)) {
             throw new InvalidResponseException('The Klix notification signature is invalid');
         }
 
@@ -118,5 +117,22 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
     public function isSuccessful(): bool
     {
         return $this->getNotification()->isSuccessful();
+    }
+
+    /**
+     * RSA PKCS#1 v1.5 over SHA-256 of the exact body bytes.
+     *
+     * Only `=== 1` passes: `openssl_verify()` also returns -1 on error, which a
+     * truthy check would accept.
+     */
+    private function verifySignature(string $body, string $signature, string $publicKey): bool
+    {
+        $decoded = base64_decode($signature);
+
+        if ($decoded === false) {
+            return false;
+        }
+
+        return openssl_verify($body, $decoded, $publicKey, OPENSSL_ALGO_SHA256) === 1;
     }
 }

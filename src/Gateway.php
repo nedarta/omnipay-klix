@@ -5,7 +5,6 @@ namespace Omnipay\Klix;
 use Omnipay\Common\AbstractGateway;
 use Omnipay\Common\Message\RequestInterface;
 use Omnipay\Klix\Client\KlixClientInterface;
-use Omnipay\Klix\Client\RawKlixApi;
 use Omnipay\Klix\Message\CaptureRequest;
 use Omnipay\Klix\Message\CompletePurchaseRequest;
 use Omnipay\Klix\Message\FetchTransactionRequest;
@@ -42,7 +41,7 @@ class Gateway extends AbstractGateway
             'apiKey' => '',
             'publicKey' => '',
             'testMode' => false,
-            'endpoint' => RawKlixApi::DEFAULT_BASE,
+            'endpoint' => KlixClientInterface::DEFAULT_BASE,
         ];
     }
 
@@ -78,7 +77,7 @@ class Gateway extends AbstractGateway
 
     public function getEndpoint(): string
     {
-        return $this->stringParameter('endpoint') ?? RawKlixApi::DEFAULT_BASE;
+        return $this->stringParameter('endpoint') ?? KlixClientInterface::DEFAULT_BASE;
     }
 
     public function setEndpoint(?string $value): self

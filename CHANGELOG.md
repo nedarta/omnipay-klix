@@ -4,6 +4,16 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 
 ## Unreleased
 
+### Changed
+
+- Transport now uses Omnipay's `$httpClient` (`Client\HttpClient`). A PSR-18 client
+  or mock passed to `Omnipay::create()` is honoured; previously every call went
+  through the Klix SDK and the injected client was ignored.
+- `klix/klix-sdk-php` is no longer a runtime requirement: it moved to `suggest`
+  (`require-dev` keeps the adapter tested). `KlixSdkClient` remains available for
+  callers who want the SDK's Guzzle transport, and signature verification no longer
+  calls the SDK.
+
 ### Documented
 
 - On Klix's shared public test brand, webhooks are brand-wide (observed, not
