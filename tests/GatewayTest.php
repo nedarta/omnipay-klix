@@ -20,6 +20,7 @@ final class GatewayTest extends TestCase
         self::assertSame('', $parameters['brandId']);
         self::assertSame('', $parameters['apiKey']);
         self::assertSame('', $parameters['publicKey']);
+        self::assertSame('', $parameters['webhookPublicKey']);
         self::assertFalse($parameters['testMode']);
         self::assertSame('https://portal.klix.app/api/v1/', $parameters['endpoint']);
     }

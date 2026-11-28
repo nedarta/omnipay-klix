@@ -89,6 +89,7 @@ is in `docs/klix-notes.md`.
 | D-14 | `release()` has no `supports*` flag because Omnipay defines none |
 | D-15 | Only `purchase.paid`/`purchase.captured` are `STATUS_COMPLETED`; refund/chargeback events are pending |
 | D-16 | Transport is Omnipay's `$httpClient` (`HttpClient`); the SDK is an optional `KlixSdkClient` adapter |
+| D-17 | `webhookPublicKey` is verified alongside `publicKey`, so one gateway handles callbacks and webhooks |
 
 ## Tooling (MCP)
 

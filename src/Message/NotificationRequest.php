@@ -46,13 +46,15 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
             throw new InvalidRequestException('The X-Signature header is missing');
         }
 
-        $publicKey = $this->requireParameter('publicKey', 'publicKey');
+        $publicKeys = $this->publicKeys();
 
-        // A PEM copied from the JSON response or a config file often contains
-        // literal backslash-n sequences instead of real newlines.
-        $publicKey = str_replace('\\n', "\n", trim($publicKey));
+        if ($publicKeys === []) {
+            throw new InvalidRequestException(
+                'The publicKey parameter is required (set webhookPublicKey for webhook deliveries)'
+            );
+        }
 
-        if (!$this->verifySignature($body, $signature, $publicKey)) {
+        if (!$this->verifySignature($body, $signature, $publicKeys)) {
             throw new InvalidResponseException('The Klix notification signature is invalid');
         }
 
@@ -82,6 +84,16 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
     public function getPublicKey(): ?string
     {
         return $this->stringParameter('publicKey');
+    }
+
+    public function setWebhookPublicKey(?string $value): self
+    {
+        return $this->setParameter('webhookPublicKey', $value);
+    }
+
+    public function getWebhookPublicKey(): ?string
+    {
+        return $this->stringParameter('webhookPublicKey');
     }
 
     public function getNotification(): NotificationResponse
@@ -120,12 +132,41 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
     }
 
     /**
+     * The PEMs a delivery may be signed with: the webhook's own key, then the
+     * company key used by `success_callback`. A delivery has to match only one.
+     *
+     * @return list<string>
+     */
+    private function publicKeys(): array
+    {
+        $keys = [];
+
+        foreach ([$this->getWebhookPublicKey(), $this->getPublicKey()] as $key) {
+            if ($key === null) {
+                continue;
+            }
+
+            // A PEM copied from the JSON response or a config file often
+            // contains literal backslash-n sequences instead of real newlines.
+            $normalized = str_replace('\\n', "\n", trim($key));
+
+            if ($normalized !== '' && !in_array($normalized, $keys, true)) {
+                $keys[] = $normalized;
+            }
+        }
+
+        return $keys;
+    }
+
+    /**
      * RSA PKCS#1 v1.5 over SHA-256 of the exact body bytes.
      *
      * Only `=== 1` passes: `openssl_verify()` also returns -1 on error, which a
      * truthy check would accept.
+     *
+     * @param list<string> $publicKeys
      */
-    private function verifySignature(string $body, string $signature, string $publicKey): bool
+    private function verifySignature(string $body, string $signature, array $publicKeys): bool
     {
         $decoded = base64_decode($signature);
 
@@ -133,6 +174,12 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
             return false;
         }
 
-        return openssl_verify($body, $decoded, $publicKey, OPENSSL_ALGO_SHA256) === 1;
+        foreach ($publicKeys as $publicKey) {
+            if (openssl_verify($body, $decoded, $publicKey, OPENSSL_ALGO_SHA256) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

@@ -84,7 +84,8 @@ generated there is committed.
 |---|---|---|
 | `brandId` | yes | Klix Brand ID |
 | `apiKey` | yes | Klix secret key, sent as `Authorization: Bearer …` |
-| `publicKey` | for notifications | PEM used to verify callback/webhook signatures |
+| `publicKey` | for notifications | PEM used to verify `success_callback` (and webhook) signatures |
+| `webhookPublicKey` | for webhooks | PEM of the webhook pointed at this endpoint; accepted alongside `publicKey` |
 | `testMode` | no | Stored for Omnipay convention. It does **not** change the endpoint: test vs live is decided by the credentials. |
 | `endpoint` | no | Overrides the API base URL (default `https://portal.klix.app/api/v1/`) |
 
@@ -210,9 +211,14 @@ base64 signature in `X-Signature`.
 - `success_callback` payloads are signed with the company key from `GET /api/v1/public_key/`.
 - Webhook payloads are signed with the per-webhook `publicKey` of that webhook.
 
-Pass the matching PEM as `publicKey`; the gateway rejects missing or invalid
-signatures with an exception. Literal `\n` sequences in a key copied from JSON
-or a config file are normalized before verification.
+Set the company key as `publicKey` and the webhook's own key as
+`webhookPublicKey`; a delivery is accepted when it verifies with either, so one
+gateway instance handles both mechanisms without swapping keys. If you use only
+one mechanism, that key alone is enough. Literal `\n` sequences in a key copied
+from JSON or a config file are normalized before verification.
+
+If you register several webhooks with different keys against the same handler, the
+deliveries are indistinguishable; give each endpoint its own gateway instance and key.
 
 ```php
 $notification = $gateway->acceptNotification(); // verifies immediately

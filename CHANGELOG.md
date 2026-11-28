@@ -4,6 +4,12 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 
 ## Unreleased
 
+### Added
+
+- `webhookPublicKey`: verify webhook deliveries with the webhook's own key while
+  `publicKey` keeps the company key used by `success_callback`. A delivery is
+  accepted when either key verifies, so one gateway instance handles both.
+
 ### Changed
 
 - Transport now uses Omnipay's `$httpClient` (`Client\HttpClient`). A PSR-18 client

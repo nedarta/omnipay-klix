@@ -21,6 +21,7 @@ use Omnipay\Klix\Message\VoidRequest;
  * - brandId   (required) Klix Brand ID
  * - apiKey    (required) Klix secret key, sent as a Bearer token
  * - publicKey (required for acceptNotification) PEM used to verify callbacks
+ * - webhookPublicKey (optional) PEM of the webhook pointed at this endpoint
  * - testMode  stored for convention, does not change the endpoint
  * - endpoint  overrides the API base URL
  */
@@ -40,6 +41,7 @@ class Gateway extends AbstractGateway
             'brandId' => '',
             'apiKey' => '',
             'publicKey' => '',
+            'webhookPublicKey' => '',
             'testMode' => false,
             'endpoint' => KlixClientInterface::DEFAULT_BASE,
         ];
@@ -73,6 +75,16 @@ class Gateway extends AbstractGateway
     public function setPublicKey(?string $value): self
     {
         return $this->setParameter('publicKey', $value);
+    }
+
+    public function getWebhookPublicKey(): ?string
+    {
+        return $this->stringParameter('webhookPublicKey');
+    }
+
+    public function setWebhookPublicKey(?string $value): self
+    {
+        return $this->setParameter('webhookPublicKey', $value);
     }
 
     public function getEndpoint(): string

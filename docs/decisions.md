@@ -301,6 +301,17 @@ useful as a transport, so it remains available without being mandatory.
 fails loudly when an SDK upgrade changes either. Both paths share the error mapping
 and run the same contract test suite.
 
+## D-17 Notifications: accept either the webhook key or the company key
+
+**Decision.** `webhookPublicKey` holds the PEM of the webhook pointed at the
+endpoint; `publicKey` stays the company key used by `success_callback`. A delivery
+is verified against every configured key and accepted when one matches.
+
+**Why.** The two mechanisms use different keys, so a single `publicKey` forced a
+merchant to swap keys per delivery or run two gateway instances. Both keys belong to
+the merchant's own brand, and a valid signature over the raw body is still required
+for either, so trying both adds no trust assumptions.
+
 ## Open items
 
 - Refund `client_name` is **not** required: refunds with and without it both succeeded on the

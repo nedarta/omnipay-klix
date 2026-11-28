@@ -233,6 +233,83 @@ final class NotificationRequestTest extends TestCase
         );
     }
 
+    public function testAWebhookSignedWithItsOwnKeyIsAcceptedNextToTheCompanyKey(): void
+    {
+        $signed = SignatureFactory::sign(['event_type' => 'purchase.paid', 'status' => 'paid']);
+
+        $gateway = $this->gateway($this->request($signed['body'], $signed['signature']));
+        $gateway->setWebhookPublicKey($signed['publicKey']);
+
+        self::assertSame(
+            NotificationInterface::STATUS_COMPLETED,
+            $gateway->acceptNotification()->getTransactionStatus()
+        );
+    }
+
+    public function testACompanyKeyDeliveryIsStillAcceptedWhenAWebhookKeyIsSet(): void
+    {
+        $signed = SignatureFactory::sign(['event_type' => 'purchase.paid', 'status' => 'paid']);
+
+        $gateway = $this->gateway($this->signedExample());
+        $gateway->setWebhookPublicKey($signed['publicKey']);
+
+        self::assertSame(
+            NotificationInterface::STATUS_PENDING,
+            $gateway->acceptNotification()->getTransactionStatus()
+        );
+    }
+
+    public function testAWebhookKeyAloneIsEnough(): void
+    {
+        $signed = SignatureFactory::sign(['event_type' => 'purchase.paid', 'status' => 'paid']);
+
+        $gateway = $this->gateway($this->request($signed['body'], $signed['signature']), '');
+        $gateway->setWebhookPublicKey($signed['publicKey']);
+
+        self::assertSame(
+            NotificationInterface::STATUS_COMPLETED,
+            $gateway->acceptNotification()->getTransactionStatus()
+        );
+    }
+
+    public function testAWebhookKeyWithLiteralBackslashNIsAccepted(): void
+    {
+        $signed = SignatureFactory::sign(['event_type' => 'purchase.paid', 'status' => 'paid']);
+
+        $gateway = $this->gateway($this->request($signed['body'], $signed['signature']), '');
+        $gateway->setWebhookPublicKey(str_replace("\n", '\\n', $signed['publicKey']));
+
+        self::assertSame(
+            NotificationInterface::STATUS_COMPLETED,
+            $gateway->acceptNotification()->getTransactionStatus()
+        );
+    }
+
+    public function testADeliverySignedByNeitherKeyIsRejected(): void
+    {
+        $signed = SignatureFactory::sign(['event_type' => 'purchase.paid', 'status' => 'paid']);
+
+        // Both configured keys are Klix's example key, but the body was signed
+        // with the test key, so neither verifies.
+        $gateway = $this->gateway($this->request($signed['body'], $signed['signature']));
+        $gateway->setWebhookPublicKey($this->fixtureRaw('callback-public-key.pem'));
+
+        $this->expectException(InvalidResponseException::class);
+
+        $gateway->acceptNotification()->getTransactionStatus();
+    }
+
+    public function testTwoEmptyKeysAreStillRejected(): void
+    {
+        $gateway = $this->gateway($this->signedExample(), '');
+        $gateway->setWebhookPublicKey('   ');
+
+        $this->expectException(InvalidRequestException::class);
+        $this->expectExceptionMessage('publicKey');
+
+        $gateway->acceptNotification()->getTransactionStatus();
+    }
+
     /**
      * @param array<string, mixed> $payload
      */
