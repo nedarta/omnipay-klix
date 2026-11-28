@@ -62,6 +62,30 @@ final class NotificationResponse extends AbstractResponse implements Notificatio
         return is_string($event) && $event !== '' ? $event : null;
     }
 
+    /**
+     * A `payment.refunded` event: money was returned after a payment.
+     */
+    public function isRefund(): bool
+    {
+        return $this->getEventType() === 'payment.refunded';
+    }
+
+    /**
+     * A `payment.charged_back` event: the acquirer reversed a paid purchase.
+     */
+    public function isChargeback(): bool
+    {
+        return $this->getEventType() === 'payment.charged_back';
+    }
+
+    /**
+     * A `payment.chargeback_reversed` event: a chargeback was won back.
+     */
+    public function isChargebackReversed(): bool
+    {
+        return $this->getEventType() === 'payment.chargeback_reversed';
+    }
+
     public function getTransactionStatus(): string
     {
         $event = $this->getEventType();

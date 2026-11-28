@@ -9,6 +9,9 @@ All notable changes to `nedarta/omnipay-klix` are documented here.
 - `webhookPublicKey`: verify webhook deliveries with the webhook's own key while
   `publicKey` keeps the company key used by `success_callback`. A delivery is
   accepted when either key verifies, so one gateway instance handles both.
+- `isRefund()`, `isChargeback()` and `isChargebackReversed()` on the notification
+  (and on `acceptNotification()`), so reversal events are identified without
+  string-matching `getEventType()`. The `STATUS_PENDING` mapping is unchanged.
 
 ### Changed
 

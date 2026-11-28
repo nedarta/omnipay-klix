@@ -115,7 +115,26 @@ final class NotificationRequestTest extends TestCase
             self::assertSame(NotificationInterface::STATUS_PENDING, $notification->getTransactionStatus(), $event);
             self::assertFalse($notification->isSuccessful(), $event);
             self::assertSame($event, $notification->getEventType());
+            self::assertSame($event === 'payment.refunded', $notification->isRefund(), $event);
+            self::assertSame($event === 'payment.charged_back', $notification->isChargeback(), $event);
+            self::assertSame(
+                $event === 'payment.chargeback_reversed',
+                $notification->isChargebackReversed(),
+                $event
+            );
         }
+    }
+
+    public function testAPaidNotificationIsNotAReversal(): void
+    {
+        $payload = $this->fixture('purchase-paid.json');
+        $payload['event_type'] = 'purchase.paid';
+
+        $notification = $this->signedGateway($payload)->acceptNotification();
+
+        self::assertFalse($notification->isRefund());
+        self::assertFalse($notification->isChargeback());
+        self::assertFalse($notification->isChargebackReversed());
     }
 
     public function testACapturedEventIsCompleted(): void

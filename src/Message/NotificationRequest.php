@@ -126,6 +126,21 @@ class NotificationRequest extends AbstractRequest implements NotificationInterfa
         return $this->getNotification()->getEventType();
     }
 
+    public function isRefund(): bool
+    {
+        return $this->getNotification()->isRefund();
+    }
+
+    public function isChargeback(): bool
+    {
+        return $this->getNotification()->isChargeback();
+    }
+
+    public function isChargebackReversed(): bool
+    {
+        return $this->getNotification()->isChargebackReversed();
+    }
+
     public function isSuccessful(): bool
     {
         return $this->getNotification()->isSuccessful();

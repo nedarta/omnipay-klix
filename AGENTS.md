@@ -90,6 +90,7 @@ is in `docs/klix-notes.md`.
 | D-15 | Only `purchase.paid`/`purchase.captured` are `STATUS_COMPLETED`; refund/chargeback events are pending |
 | D-16 | Transport is Omnipay's `$httpClient` (`HttpClient`); the SDK is an optional `KlixSdkClient` adapter |
 | D-17 | `webhookPublicKey` is verified alongside `publicKey`, so one gateway handles callbacks and webhooks |
+| D-18 | `isRefund()`/`isChargeback()`/`isChargebackReversed()` name reversal events; mapping is unchanged |
 
 ## Tooling (MCP)
 

@@ -312,6 +312,17 @@ merchant to swap keys per delivery or run two gateway instances. Both keys belon
 the merchant's own brand, and a valid signature over the raw body is still required
 for either, so trying both adds no trust assumptions.
 
+## D-18 Notifications: named reversal helpers
+
+**Decision.** `NotificationResponse` exposes `isRefund()`, `isChargeback()` and
+`isChargebackReversed()`; `NotificationRequest` delegates to them. The status
+mapping stays as D-15 defines it.
+
+**Why.** With reversals reported as `STATUS_PENDING`, a handler had to know to
+compare `getEventType()` against three strings to avoid treating a refund as a
+pending payment. Named helpers make the safe branch the obvious one without
+changing the documented status contract.
+
 ## Open items
 
 - Refund `client_name` is **not** required: refunds with and without it both succeeded on the

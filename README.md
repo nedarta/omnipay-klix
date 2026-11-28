@@ -238,7 +238,9 @@ chargeback events (`payment.refunded`, `payment.charged_back`,
 `payment.chargeback_reversed`) are reported as `STATUS_PENDING` so a handler that
 fulfils on `STATUS_COMPLETED` can never fulfil on a reversal; branch on
 `getEventType()` for them. They are not `STATUS_FAILED` either, because the
-original payment did not fail.
+original payment did not fail. `isRefund()`, `isChargeback()` and
+`isChargebackReversed()` answer the event question directly, and `isSuccessful()`
+stays false for all three.
 
 Answer the callback with HTTP 200 once processed. Klix retries up to 8 times
 over 36 hours and may deliver duplicates, so handling must be idempotent. The
