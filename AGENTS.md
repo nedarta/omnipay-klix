@@ -14,7 +14,7 @@ for continuing the work.
 | 3. Scaffold | done |
 | 4. Implementation | done |
 | 5. Testing | done: unit, sandbox E2E and real signed callbacks/webhooks |
-| 6. Docs and release | docs/CHANGELOG done; tags v0.1.0–v0.2.1 released; Packagist live |
+| 6. Docs and release | docs/CHANGELOG done; tags v0.1.0–v0.3.0 released; Packagist live |
 
 Repository: <https://github.com/nedarta/omnipay-klix> (public, `main`).
 Packagist: <https://packagist.org/packages/nedarta/omnipay-klix>.
@@ -137,7 +137,7 @@ vendor/bin/php-cs-fixer fix --dry-run --diff
    copy with `composer update --prefer-lowest --prefer-stable` on PHP 8.0.30
    (portable Windows NTS build) resolved PHPUnit 9.6.33, PHPStan 2.2.0,
    php-cs-fixer 3.0.0, omnipay/common 3.5.0 and symfony/http-foundation 5.4.57:
-   97 tests / 373 assertions, PHPStan level 8 and CS-Fixer clean. Only
+   129 tests / 470 assertions, PHPStan level 8 and CS-Fixer clean. Only
    `NotificationRequest` needed a typing fix, because Symfony 5.4's phpdoc types
    `Request::getContent()` as `string|resource`; runtime behaviour is unchanged.
    Docker is unavailable and the Ubuntu 26.04 WSL distro ships no php8.0
