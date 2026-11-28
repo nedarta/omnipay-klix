@@ -218,10 +218,11 @@ that `pending` and `refunded` are now also accepted, and `isSettled()` is new.
 ## D-12 Exception security: no request, no trace arguments
 
 **Decision.** Transport failures are converted to `KlixApiException` without retaining the
-Guzzle exception. `getPrevious()` is a plain `RuntimeException` carrying only the transport
-class and message. The Authorization header is installed as a Guzzle client default rather
-than per-request options, and exceptions are built with `zend.exception_ignore_args`
-temporarily enabled, so request payloads cannot leak through `getTrace()`.
+transport exception (Guzzle, or Omnipay's PSR-18 wrapper). `getPrevious()` is a plain
+`RuntimeException` carrying only the transport class and message. The Authorization header
+is installed as a client default rather than per-request options, and exceptions are built
+with `zend.exception_ignore_args` temporarily enabled, so request payloads cannot leak
+through `getTrace()`.
 
 **Why.** A `GuzzleHttp\Exception\RequestException` keeps the PSR-7 request, and
 `getRequest()->getHeaderLine('Authorization')` exposes the API key. Serializing the
